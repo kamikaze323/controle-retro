@@ -1,8 +1,7 @@
 package com.controleretro.gamepad;
 
-import android.content.Context;
-
 import java.io.ByteArrayOutputStream;
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -15,33 +14,54 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.security.SecureRandom;
+import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
 /**
- * Na TV box: controle pelo navegador (iPhone ou qualquer celular) para os jogadores 2 a 4.
+ * Na TV box: controle pelo navegador de qualquer celular, na rede da casa.
  *
- * - GET /        devolve a página do controle (assets/controle.html)
- * - WebSocket /ws  recebe "p:2" (escolhe o jogador) e "b:<máscara>" (botões apertados)
+ * - GET /           a página do controle (assets/controle.html)
+ * - WebSocket /ws   "c:1234" (código da TV), "p:N" (jogador 1-4), "b:máscara" (controle de jogo),
+ *                   "k:tecla:1|0" (controle remoto), "t:texto" (digitar na TV)
  *
- * Os botões vão para o "controle pela rede" do RetroArch (network_remote), um UDP por
- * jogador na porta 55400 + (jogador - 1). Só funciona com um jogo aberto.
+ * Na roda (e na mini janela) os botões viram teclas de verdade, pelo ADB da própria box.
+ * Dentro do jogo, vão para o "controle pela rede" do RetroArch: UDP 55400 + (jogador - 1).
+ * Só aceita celulares da rede local que digitaram o código que aparece na TV.
  */
-final class ServidorIphone {
+final class ServidorNavegador {
     static final int PORTA = 8080;
     private static final int PORTA_RETRO = 55400;
     private static final int RETRO_DEVICE_JOYPAD = 1;
     private static final String GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 
-    private final Context ctx;
+    /** Ids do RetroPad usados para navegar quando não há jogo na frente. */
+    private static final int R_B = 0, R_START = 3, R_CIMA = 4, R_BAIXO = 5, R_ESQ = 6, R_DIR = 7, R_A = 8;
+
+    /** Teclas do Linux, como o receptor do controle remoto da box as traduz (28 = OK do controle). */
+    private static final int K_CIMA = 103, K_BAIXO = 108, K_ESQ = 105, K_DIR = 106, K_OK = 28, K_VOLTAR = 158,
+            K_VOL_MAIS = 115, K_VOL_MENOS = 114, K_MUDO = 113, K_APAGAR = 14;
+
+    private final TeclaMenu servico;
+    private final AdbLocal adb;
+    private final String dispositivo;
+    final String codigo;
     private final List<Conexao> conexoes = new ArrayList<>();
     private ServerSocket servidor;
     private DatagramSocket udp;
     private volatile boolean ligado;
+    private volatile boolean emJogo;
+    private volatile String naFrente = "";
+    private volatile long bloqueadoAte;
+    private volatile int errosSeguidos;
 
-    ServidorIphone(Context ctx) {
-        this.ctx = ctx.getApplicationContext();
+    ServidorNavegador(TeclaMenu servico) {
+        this.servico = servico;
+        this.adb = new AdbLocal(servico);
+        this.dispositivo = acharReceptor();
+        this.codigo = codigoDestaLigada(servico);
     }
 
     void ligar() {
@@ -49,6 +69,7 @@ final class ServidorIphone {
         ligado = true;
         new Thread(new Runnable() {
             public void run() {
+                adb.pronto(); // já deixa o shell aberto (e gera a chave na primeira vez)
                 try {
                     udp = new DatagramSocket();
                     servidor = new ServerSocket(PORTA);
@@ -64,7 +85,7 @@ final class ServidorIphone {
                     ligado = false;
                 }
             }
-        }, "servidor-iphone").start();
+        }, "servidor-navegador").start();
     }
 
     void desligar() {
@@ -73,6 +94,48 @@ final class ServidorIphone {
             if (servidor != null) servidor.close();
         } catch (IOException ignorado) {
         }
+    }
+
+    /** O app na frente mudou (avisado pelo serviço). */
+    void telaMudou(String pacote) {
+        naFrente = pacote;
+        boolean jogo = TeclaMenu.RETROARCH.equals(pacote);
+        if (jogo == emJogo) return;
+        emJogo = jogo;
+        final String msg = "modo:" + (jogo ? "jogo" : "roda");
+        new Thread(new Runnable() {
+            public void run() {
+                avisarTodos(msg); // rede: nunca na thread principal
+            }
+        }).start();
+    }
+
+    /** O mesmo código enquanto a box não reiniciar (o serviço pode recomeçar sozinho). */
+    private static String codigoDestaLigada(android.content.Context ctx) {
+        int boot = android.provider.Settings.Global.getInt(ctx.getContentResolver(), "boot_count", -1);
+        android.content.SharedPreferences p = ctx.getSharedPreferences("navegador", android.content.Context.MODE_PRIVATE);
+        String c = p.getString("codigo", null);
+        if (c != null && boot != -1 && p.getInt("boot", -2) == boot) return c;
+        c = String.format(Locale.ROOT, "%04d", new SecureRandom().nextInt(10000));
+        p.edit().putString("codigo", c).putInt("boot", boot).apply();
+        return c;
+    }
+
+    /** O receptor do controle remoto (/dev/input/eventN chamado ir_keypad). */
+    private static String acharReceptor() {
+        try {
+            File[] lista = new File("/sys/class/input").listFiles();
+            if (lista != null) for (File f : lista) {
+                if (!f.getName().startsWith("event")) continue;
+                File nome = new File(f, "device/name");
+                java.io.BufferedReader r = new java.io.BufferedReader(new java.io.FileReader(nome));
+                String n = r.readLine();
+                r.close();
+                if ("ir_keypad".equals(n)) return "/dev/input/" + f.getName();
+            }
+        } catch (Exception ignorado) {
+        }
+        return "/dev/input/event3";
     }
 
     // ---------- HTTP ----------
@@ -89,9 +152,19 @@ final class ServidorIphone {
         return new String(b.toByteArray(), StandardCharsets.UTF_8);
     }
 
+    /** Só celulares da rede da casa (endereços privados). */
+    private static boolean daRedeLocal(InetAddress a) {
+        return a.isLoopbackAddress() || a.isSiteLocalAddress() || a.isLinkLocalAddress();
+    }
+
     private void atender(Socket s) {
         try {
+            if (!daRedeLocal(s.getInetAddress())) {
+                s.close();
+                return;
+            }
             s.setTcpNoDelay(true);
+            s.setSoTimeout(15000);
             InputStream in = s.getInputStream();
             OutputStream out = s.getOutputStream();
             String pedido = lerLinha(in);
@@ -126,7 +199,7 @@ final class ServidorIphone {
     }
 
     private byte[] pagina() throws IOException {
-        InputStream in = ctx.getAssets().open("controle.html");
+        InputStream in = servico.getAssets().open("controle.html");
         ByteArrayOutputStream b = new ByteArrayOutputStream();
         byte[] buf = new byte[8192];
         int n;
@@ -137,7 +210,7 @@ final class ServidorIphone {
 
     private static void responder(OutputStream out, String status, String tipo, byte[] corpo) throws IOException {
         String cab = "HTTP/1.1 " + status + "\r\nContent-Type: " + tipo + "\r\nContent-Length: " + corpo.length
-                + "\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n";
+                + "\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nConnection: close\r\n\r\n";
         out.write(cab.getBytes(StandardCharsets.UTF_8));
         out.write(corpo);
         out.flush();
@@ -146,13 +219,12 @@ final class ServidorIphone {
     // ---------- WebSocket ----------
 
     private final class Conexao {
-        final Socket s;
         final OutputStream out;
+        boolean liberado;
         int jogador; // 0 = ainda não escolheu
         int botoes;
 
-        Conexao(Socket s, OutputStream out) {
-            this.s = s;
+        Conexao(OutputStream out) {
             this.out = out;
         }
 
@@ -182,11 +254,11 @@ final class ServidorIphone {
         out.flush();
         s.setSoTimeout(30000); // a página manda "ping" a cada 10 s
 
-        Conexao c = new Conexao(s, out);
+        Conexao c = new Conexao(out);
         synchronized (conexoes) {
             conexoes.add(c);
         }
-        c.enviar(ocupados());
+        int erros = 0;
         try {
             while (true) {
                 int b0 = in.read();
@@ -199,15 +271,38 @@ final class ServidorIphone {
                     tam = 0;
                     for (int i = 0; i < 8; i++) tam = (tam << 8) | in.read();
                 }
-                if (tam > 4096) break;
+                if (tam > 8192) break;
                 byte[] mascara = new byte[4];
                 if ((b1 & 0x80) != 0) lerTudo(in, mascara);
                 byte[] dados = new byte[(int) tam];
                 lerTudo(in, dados);
                 if ((b1 & 0x80) != 0) for (int i = 0; i < dados.length; i++) dados[i] ^= mascara[i % 4];
                 if (op == 8) break;
-                if (op == 9) continue;
-                if (op == 1) tratar(c, new String(dados, StandardCharsets.UTF_8));
+                if (op != 1) continue;
+                String msg = new String(dados, StandardCharsets.UTF_8);
+                if (!c.liberado) {
+                    if (msg.startsWith("c:") && System.currentTimeMillis() < bloqueadoAte) {
+                        c.enviar("acesso:espera");
+                        continue;
+                    }
+                    if (msg.startsWith("c:") && msg.substring(2).trim().equals(codigo)) {
+                        errosSeguidos = 0;
+                        c.liberado = true;
+                        c.enviar("acesso:ok");
+                        c.enviar("modo:" + (emJogo ? "jogo" : "roda"));
+                        c.enviar(ocupados());
+                    } else if (msg.startsWith("c:")) {
+                        c.enviar("acesso:erro");
+                        // Chutes demais (de qualquer celular): trava por 1 minuto.
+                        if (++errosSeguidos >= 8) {
+                            errosSeguidos = 0;
+                            bloqueadoAte = System.currentTimeMillis() + 60000;
+                        }
+                        if (++erros >= 5) break;
+                    }
+                    continue;
+                }
+                tratar(c, msg);
             }
         } catch (IOException ignorado) {
         } finally {
@@ -215,7 +310,7 @@ final class ServidorIphone {
             synchronized (conexoes) {
                 conexoes.remove(c);
             }
-            avisarTodos();
+            avisarTodos(ocupados());
             try {
                 s.close();
             } catch (IOException ignorado) {
@@ -246,13 +341,12 @@ final class ServidorIphone {
         return sb.toString();
     }
 
-    private void avisarTodos() {
-        String msg = ocupados();
+    private void avisarTodos(String msg) {
         List<Conexao> copia;
         synchronized (conexoes) {
             copia = new ArrayList<>(conexoes);
         }
-        for (Conexao x : copia) x.enviar(msg);
+        for (Conexao x : copia) if (x.liberado) x.enviar(msg);
     }
 
     private void tratar(Conexao c, String msg) {
@@ -263,7 +357,7 @@ final class ServidorIphone {
             } catch (NumberFormatException e) {
                 return;
             }
-            if (j < 2 || j > 4) return;
+            if (j < 1 || j > 4) return;
             synchronized (conexoes) {
                 for (Conexao x : conexoes)
                     if (x != c && x.jogador == j) {
@@ -274,8 +368,8 @@ final class ServidorIphone {
             soltarTudo(c);
             c.jogador = j;
             c.enviar("ok:" + j);
-            avisarTodos();
-        } else if (msg.startsWith("b:") && c.jogador > 0) {
+            avisarTodos(ocupados());
+        } else if (msg.startsWith("b:")) {
             int novo;
             try {
                 novo = Integer.parseInt(msg.substring(2).trim());
@@ -284,13 +378,73 @@ final class ServidorIphone {
             }
             int mudou = novo ^ c.botoes;
             c.botoes = novo;
-            for (int id = 0; id < 16; id++)
-                if ((mudou & (1 << id)) != 0) mandarRetro(c.jogador, id, (novo & (1 << id)) != 0);
+            if (mudou == 0) return;
+            if (emJogo && c.jogador > 0) {
+                for (int id = 0; id < 16; id++)
+                    if ((mudou & (1 << id)) != 0) mandarRetro(c.jogador, id, (novo & (1 << id)) != 0);
+            } else {
+                // Sem jogo na frente: o controle de jogo navega como controle remoto.
+                int[][] mapa = {{R_CIMA, K_CIMA}, {R_BAIXO, K_BAIXO}, {R_ESQ, K_ESQ}, {R_DIR, K_DIR},
+                        {R_A, K_OK}, {R_START, K_OK}, {R_B, K_VOLTAR}};
+                for (int[] m : mapa)
+                    if ((mudou & (1 << m[0])) != 0) tecla(m[1], (novo & (1 << m[0])) != 0);
+            }
+        } else if (msg.startsWith("k:")) {
+            String[] p = msg.split(":");
+            if (p.length < 3) return;
+            boolean desce = "1".equals(p[2]);
+            int k = 0;
+            switch (p[1]) {
+                case "cima": k = K_CIMA; break;
+                case "baixo": k = K_BAIXO; break;
+                case "esq": k = K_ESQ; break;
+                case "dir": k = K_DIR; break;
+                case "ok": k = K_OK; break;
+                case "voltar": k = K_VOLTAR; break;
+                case "volmais": k = K_VOL_MAIS; break;
+                case "volmenos": k = K_VOL_MENOS; break;
+                case "mudo": k = K_MUDO; break;
+                case "apagar": k = K_APAGAR; break;
+                case "enter":
+                    if (desce) adb.comando("input keyevent 66"); // Enter de verdade (o receptor não tem)
+                    return;
+                case "inicio":
+                    if (desce) servico.abrirLauncherDeFora();
+                    return;
+                case "menu":
+                    if (desce) servico.abrirMenuDoJogo();
+                    return;
+                default:
+                    return;
+            }
+            tecla(k, desce);
+        } else if (msg.startsWith("t:")) {
+            digitar(msg.substring(2));
         }
     }
 
+    private void tecla(int codigo, boolean desce) {
+        String d = dispositivo;
+        adb.comando("sendevent " + d + " 1 " + codigo + " " + (desce ? 1 : 0) + ";sendevent " + d + " 0 0 0");
+    }
+
+    /** Digita na TV (input text). Acentos viram letra simples. */
+    private void digitar(String texto) {
+        String limpo = Normalizer.normalize(texto, Normalizer.Form.NFD).replaceAll("\\p{M}+", "");
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < limpo.length() && sb.length() < 2000; i++) {
+            char ch = limpo.charAt(i);
+            if (ch == ' ') sb.append("%s");
+            else if (ch >= 33 && ch < 127) {
+                if ("\\'\"`$&|;<>()*?!#~{}[]%".indexOf(ch) >= 0) sb.append('\\');
+                sb.append(ch);
+            }
+        }
+        if (sb.length() > 0) adb.comando("input text " + sb);
+    }
+
     private void soltarTudo(Conexao c) {
-        if (c.jogador > 0)
+        if (c.jogador > 0 && emJogo)
             for (int id = 0; id < 16; id++)
                 if ((c.botoes & (1 << id)) != 0) mandarRetro(c.jogador, id, false);
         c.botoes = 0;
@@ -307,7 +461,7 @@ final class ServidorIphone {
         }
     }
 
-    /** Endereço da box na rede (Wi-Fi da casa ou rede criada pela box). */
+    /** Endereço da box na rede da casa. */
     static String enderecoLocal() {
         try {
             String melhor = null;

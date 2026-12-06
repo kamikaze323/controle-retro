@@ -58,17 +58,16 @@ public class TeclaMenu extends AccessibilityService implements InputManager.Inpu
         });
     }
 
-    /** Controle de iPhone pelo navegador (porta 8080). Desligado: só Android. */
-    static final boolean IPHONE = false;
+    /** Controle pelo navegador (qualquer celular na rede da casa, com o código da TV). */
+    private ServidorNavegador servidor;
 
-    private ServidorIphone servidor;
-
-    /** A cada minuto confere se o endereço da box mudou e refaz o QR do iPhone. */
+    /** A cada minuto confere se o endereço da box mudou e refaz o QR do navegador. */
     private final Runnable vigiarEndereco = new Runnable() {
         public void run() {
+            final String codigo = servidor.codigo;
             new Thread(new Runnable() {
                 public void run() {
-                    QrIphone.atualizar();
+                    QrNavegador.atualizar(codigo);
                 }
             }).start();
             principal.postDelayed(this, 60000);
@@ -79,11 +78,11 @@ public class TeclaMenu extends AccessibilityService implements InputManager.Inpu
     protected void onServiceConnected() {
         im = (InputManager) getSystemService(Context.INPUT_SERVICE);
         if (im != null) im.registerInputDeviceListener(this, principal);
-        if (IPHONE) {
-            servidor = new ServidorIphone(this);
-            servidor.ligar();
-            principal.post(vigiarEndereco);
-        }
+        servidor = new ServidorNavegador(this);
+        servidor.ligar();
+        pacote = pacoteNaFrente();
+        servidor.telaMudou(pacote);
+        principal.post(vigiarEndereco);
     }
 
     @Override
@@ -125,6 +124,7 @@ public class TeclaMenu extends AccessibilityService implements InputManager.Inpu
         if (p.equals("com.android.systemui")) return;
         boolean jogoNovo = RETROARCH.equals(p) && !RETROARCH.equals(pacote) && !getPackageName().equals(pacote);
         pacote = p;
+        if (servidor != null) servidor.telaMudou(p);
         if (jogoNovo) {
             // Um jogo começou (não é só a volta da mini janela): a ordem recomeça, como no RetroArch.
             ORDEM.clear();
@@ -227,8 +227,15 @@ public class TeclaMenu extends AccessibilityService implements InputManager.Inpu
         if (botaoDoRemoto(k)) return true;
         if (codigo != KeyEvent.KEYCODE_BUTTON_MODE) return false;
         if (!RETROARCH.equals(pacoteNaFrente())) return false;
+        if (k.getAction() == KeyEvent.ACTION_DOWN && k.getRepeatCount() == 0) abrirMenuDoJogo();
+        return true; // o RetroArch não recebe este botão
+    }
+
+    /** Abre a mini janela do jogo (botão MENU do celular ou do navegador). */
+    void abrirMenuDoJogo() {
+        if (!RETROARCH.equals(pacoteNaFrente())) return;
         long agora = SystemClock.uptimeMillis();
-        if (k.getAction() == KeyEvent.ACTION_DOWN && k.getRepeatCount() == 0 && agora - ultimo > 800) {
+        if (agora - ultimo > 800) {
             ultimo = agora;
             new Thread(new Runnable() {
                 public void run() {
@@ -241,6 +248,15 @@ public class TeclaMenu extends AccessibilityService implements InputManager.Inpu
                 }
             }).start();
         }
-        return true; // o RetroArch não recebe este botão
+    }
+
+    /** Início pelo navegador (chamado de outra thread). */
+    void abrirLauncherDeFora() {
+        principal.post(new Runnable() {
+            public void run() {
+                MenuJogo.fecharSeAberta();
+                abrirLauncher();
+            }
+        });
     }
 }

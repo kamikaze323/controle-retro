@@ -14,6 +14,15 @@ Início, volume e mudo saem como botões de controle que nenhum jogo usa (C, Z, 
 - **ControleRetro.apk** (celular): só o controle. Pede apenas Bluetooth, então o Play Protect deixa instalar.
 - **ControleRetroBox.apk** (TV box): deixa a box visível (`Visivel`), esquece celulares pareados (`Esquecer`), mostra a mini janela do jogo (Continuar / Salvar / Carregar / Sair) quando o botão MENU é apertado no RetroArch, e faz Início, volume e mudo funcionarem. Usa um serviço de acessibilidade, por isso fica separado do app do celular.
 
+## Controle pelo navegador (qualquer celular, sem instalar)
+
+O app da TV box também serve uma página de controle na rede da casa (porta 8080). A TV mostra um QR e um código de 4 dígitos (o endereço não aparece escrito). O código muda quando a TV box reinicia, e o servidor só aceita celulares da rede local que mandaram o código certo (depois de 8 erros seguidos, trava por 1 minuto).
+
+- **Na roda e nos apps:** vira controle remoto (setas, OK, voltar, início, volume, mudo, teclado). As teclas são apertadas de verdade pelo ADB da própria box (`sendevent` no receptor do controle remoto), porque um app comum não pode simular teclas.
+- **No jogo:** vira o controle do Jogador 1 a 4, pelo "network remote" do RetroArch (UDP 55400 + jogador − 1). A página troca sozinha entre os dois modos.
+
+No `retroarch.cfg`: `network_remote_enable = "true"`, `network_remote_base_port = "55400"` e `network_remote_enable_user_p1..p4 = "true"`. A box precisa do ADB por rede ligado na porta 5555.
+
 ## Como usar
 
 1. No celular, baixe [ControleRetro.apk](https://github.com/kamikaze323/controle-retro/raw/main/apk/ControleRetro.apk) e instale (permita "instalar apps desconhecidos"). Na TV box vai o [ControleRetroBox.apk](https://github.com/kamikaze323/controle-retro/raw/main/apk/ControleRetroBox.apk).

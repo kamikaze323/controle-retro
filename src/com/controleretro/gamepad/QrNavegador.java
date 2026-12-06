@@ -10,38 +10,38 @@ import java.io.File;
 import java.io.FileOutputStream;
 
 /**
- * Desenha o QR do controle para iPhone (com o endereço atual da box) e salva no tema do
- * Pegasus, para a tela "Controle e ajustes" mostrar.
+ * Desenha o QR do controle pelo navegador e salva no tema do Pegasus. Embaixo do QR vai só
+ * o código de acesso (o endereço da box não aparece escrito na TV).
  */
-final class QrIphone {
-    static final File ARQUIVO = new File("/storage/emulated/0/pegasus-frontend/themes/roda/qr_iphone.png");
+final class QrNavegador {
+    static final File ARQUIVO = new File("/storage/emulated/0/pegasus-frontend/themes/roda/qr_navegador.png");
     private static String ultimo = "";
 
-    private QrIphone() {
+    private QrNavegador() {
     }
 
-    /** Gera de novo só se o endereço mudou. Chame fora da thread principal. */
-    static synchronized void atualizar() {
-        String ip = ServidorIphone.enderecoLocal();
-        String url = ip == null ? "" : "http://" + ip + ":" + ServidorIphone.PORTA;
+    /** Gera de novo só se o endereço ou o código mudou. Chame fora da thread principal. */
+    static synchronized void atualizar(String codigo) {
+        String ip = ServidorNavegador.enderecoLocal();
+        String url = ip == null ? "" : "http://" + ip + ":" + ServidorNavegador.PORTA + "/?c=" + codigo;
         if (url.equals(ultimo) && ARQUIVO.isFile()) return;
         try {
-            salvar(desenhar(url));
+            salvar(desenhar(url, codigo));
             ultimo = url;
         } catch (Exception ignorado) {
         }
     }
 
-    private static Bitmap desenhar(String url) {
-        int esc = 12, borda = 4, rodape = 70;
+    private static Bitmap desenhar(String url, String codigo) {
+        int esc = 12, borda = 4, rodape = 92;
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setTextAlign(Paint.Align.CENTER);
         if (url.isEmpty()) {
             Bitmap b = Bitmap.createBitmap(420, 420, Bitmap.Config.ARGB_8888);
             Canvas c = new Canvas(b);
             c.drawColor(Color.WHITE);
             p.setColor(0xFF333333);
             p.setTextSize(30);
-            p.setTextAlign(Paint.Align.CENTER);
             c.drawText("Box sem Wi-Fi", 210, 200, p);
             p.setTextSize(22);
             c.drawText("Conecte a box a uma rede", 210, 240, p);
@@ -57,16 +57,20 @@ final class QrIphone {
             for (int x = 0; x < m.length; x++)
                 if (m[y][x])
                     c.drawRect((x + borda) * esc, (y + borda) * esc, (x + borda + 1) * esc, (y + borda + 1) * esc, p);
-        p.setTextAlign(Paint.Align.CENTER);
-        p.setTypeface(Typeface.DEFAULT_BOLD);
-        p.setTextSize(26);
+        p.setColor(0xFF5B6170);
+        p.setTextSize(24);
+        c.drawText("código", tam / 2f, tam + 8, p);
+        p.setTypeface(Typeface.create(Typeface.MONOSPACE, Typeface.BOLD));
+        p.setTextSize(60);
         p.setColor(0xFF15171C);
-        c.drawText(url.replace("http://", ""), tam / 2f, tam + 30, p);
+        StringBuilder espacado = new StringBuilder();
+        for (int i = 0; i < codigo.length(); i++) espacado.append(i > 0 ? " " : "").append(codigo.charAt(i));
+        c.drawText(espacado.toString(), tam / 2f, tam + 68, p);
         return b;
     }
 
     private static void salvar(Bitmap b) throws Exception {
-        File tmp = new File(ARQUIVO.getParentFile(), "qr_iphone.tmp");
+        File tmp = new File(ARQUIVO.getParentFile(), "qr_navegador.tmp");
         FileOutputStream out = new FileOutputStream(tmp);
         b.compress(Bitmap.CompressFormat.PNG, 100, out);
         out.close();
