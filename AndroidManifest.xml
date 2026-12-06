@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- App do CELULAR: só o controle. Sem acessibilidade, para o Play Protect deixar instalar. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.controleretro.gamepad"
-    android:versionCode="5"
-    android:versionName="1.4">
+    android:versionCode="6"
+    android:versionName="1.5">
 
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
     <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
@@ -11,22 +12,17 @@
     <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation" />
     <uses-permission android:name="android.permission.BLUETOOTH_ADVERTISE" />
     <uses-permission android:name="android.permission.VIBRATE" />
-    <!-- Na TV box: falar com o RetroArch (localhost) e ver quais slots têm save -->
-    <uses-permission android:name="android.permission.INTERNET" />
-    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
 
     <uses-feature android:name="android.hardware.bluetooth" android:required="true" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
-    <uses-feature android:name="android.software.leanback" android:required="false" />
 
     <application
         android:label="@string/app_name"
         android:icon="@mipmap/ic_launcher"
         android:allowBackup="false">
 
-        <!-- Celular: a tela do controle -->
         <activity
-            android:name=".MainActivity"
+            android:name="com.controleretro.gamepad.MainActivity"
             android:exported="true"
             android:screenOrientation="sensorLandscape"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize"
@@ -36,41 +32,5 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-
-        <!-- TV box: deixa a box visível para o celular achar (aberta pelo Pegasus) -->
-        <activity
-            android:name=".Visivel"
-            android:exported="true"
-            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
-
-        <!-- TV box: esquece os celulares pareados (aberta pelo Pegasus) -->
-        <activity
-            android:name=".Esquecer"
-            android:exported="true"
-            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
-
-        <!-- TV box: mini janela do jogo (salvar, carregar, sair) -->
-        <activity
-            android:name=".MenuJogo"
-            android:exported="true"
-            android:label="@string/menu_jogo"
-            android:taskAffinity="com.controleretro.gamepad.menu"
-            android:excludeFromRecents="true"
-            android:launchMode="singleTask"
-            android:theme="@android:style/Theme.Translucent.NoTitleBar.Fullscreen" />
-
-        <!-- TV box: percebe o botão MENU durante o jogo -->
-        <service
-            android:name=".TeclaMenu"
-            android:exported="true"
-            android:label="@string/menu_jogo"
-            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
-            <intent-filter>
-                <action android:name="android.accessibilityservice.AccessibilityService" />
-            </intent-filter>
-            <meta-data
-                android:name="android.accessibilityservice"
-                android:resource="@xml/tecla_menu" />
-        </service>
     </application>
 </manifest>

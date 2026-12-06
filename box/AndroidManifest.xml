@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- App da TV BOX: deixa a box visível, esquece celulares e mostra a mini janela do jogo. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.controleretro.box"
+    android:versionCode="1"
+    android:versionName="1.0">
+
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADVERTISE" />
+    <!-- Falar com o RetroArch (só localhost) e ver quais slots têm save -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
+
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+    <uses-feature android:name="android.software.leanback" android:required="false" />
+
+    <application
+        android:label="@string/app_name_box"
+        android:icon="@mipmap/ic_launcher"
+        android:allowBackup="false">
+
+        <!-- Deixa a box visível para o celular achar (aberta pelo Pegasus) -->
+        <activity
+            android:name="com.controleretro.gamepad.Visivel"
+            android:exported="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <!-- Esquece os celulares pareados (aberta pelo Pegasus) -->
+        <activity
+            android:name="com.controleretro.gamepad.Esquecer"
+            android:exported="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <!-- Mini janela do jogo (salvar, carregar, sair) -->
+        <activity
+            android:name="com.controleretro.gamepad.MenuJogo"
+            android:exported="true"
+            android:label="@string/menu_jogo"
+            android:taskAffinity="com.controleretro.box.menu"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTask"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar.Fullscreen" />
+
+        <!-- Percebe o botão MENU durante o jogo -->
+        <service
+            android:name="com.controleretro.gamepad.TeclaMenu"
+            android:exported="true"
+            android:label="@string/menu_jogo"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/tecla_menu" />
+        </service>
+    </application>
+</manifest>

@@ -6,11 +6,16 @@ App Android grátis que transforma o celular num **controle Bluetooth** (gamepad
 - Vários dedos ao mesmo tempo, vibração ao tocar
 - Lembra a última TV box e reconecta sozinho
 
+## Dois apps
+
+- **ControleRetro.apk** (celular): só o controle. Pede apenas Bluetooth, então o Play Protect deixa instalar.
+- **ControleRetroBox.apk** (TV box): deixa a box visível (`Visivel`), esquece celulares pareados (`Esquecer`) e mostra a mini janela do jogo (Continuar / Salvar / Carregar / Sair) quando o botão MENU é apertado no RetroArch. Usa um serviço de acessibilidade, por isso fica separado do app do celular.
+
 ## Como usar
 
 1. Baixe o `ControleRetro.apk` em **Releases** e instale (permita "instalar apps desconhecidos").
 2. Na TV box, deixe o Bluetooth visível. Se a box tiver o app instalado, abra `Visivel`:
-   `am start -n com.controleretro.gamepad/.Visivel`
+   `am start -n com.controleretro.box/com.controleretro.gamepad.Visivel`
 3. No celular, abra o app, toque em **Conectar à TV box** e escolha a box. Confirme na TV se pedir.
 
 Precisa de Android 9 ou mais novo, com suporte ao perfil Bluetooth HID Device (a maioria dos celulares). iPhone não permite isso.
@@ -32,6 +37,6 @@ Precisa do JDK 17 e do Android SDK (build-tools 34, platform 34). Sem Gradle:
 bash build.sh
 ```
 
-O APK sai em `build/ControleRetro.apk`. A chave de assinatura fica em `assinatura/` (fora do git). Guarde-a: atualizações precisam da mesma chave.
+Os APKs saem em `build/ControleRetro.apk` (celular) e `build/ControleRetroBox.apk` (TV box). A chave de assinatura fica em `assinatura/` (fora do git). Guarde-a: atualizações precisam da mesma chave.
 
 Licença MIT.
