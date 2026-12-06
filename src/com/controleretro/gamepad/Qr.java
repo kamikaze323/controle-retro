@@ -4,7 +4,7 @@ import java.nio.charset.StandardCharsets;
 
 /**
  * Gerador de QR code mínimo (modo byte, correção M, versões 1 a 3, até 42 bytes).
- * Suficiente para um endereço como http://192.168.1.158:8080. Java puro, sem Android.
+ * Suficiente para um endereço como http://192.168.0.10:8080. Java puro, sem Android.
  */
 final class Qr {
     private static final int[] DADOS = {0, 16, 28, 44};   // palavras de dados por versão (nível M)

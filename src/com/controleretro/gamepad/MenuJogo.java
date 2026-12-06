@@ -190,6 +190,29 @@ public class MenuJogo extends Activity {
         overridePendingTransition(0, 0);
     }
 
+    /** Janela aberta agora (para o serviço fechá-la se o controle cair). */
+    static MenuJogo aberta;
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        aberta = this;
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        if (aberta == this) aberta = null;
+        // Nunca fica esquecida por cima da roda.
+        if (!isFinishing()) fechar();
+    }
+
+    /** Fecha a janela, se houver uma aberta. */
+    static void fecharSeAberta() {
+        MenuJogo m = aberta;
+        if (m != null && !m.isFinishing()) m.fechar();
+    }
+
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
         int k = e.getKeyCode();

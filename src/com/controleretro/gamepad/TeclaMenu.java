@@ -56,6 +56,9 @@ public class TeclaMenu extends AccessibilityService implements InputManager.Inpu
         });
     }
 
+    /** Controle de iPhone pelo navegador (porta 8080). Desligado: só Android. */
+    static final boolean IPHONE = false;
+
     private ServidorIphone servidor;
 
     /** A cada minuto confere se o endereço da box mudou e refaz o QR do iPhone. */
@@ -74,9 +77,11 @@ public class TeclaMenu extends AccessibilityService implements InputManager.Inpu
     protected void onServiceConnected() {
         im = (InputManager) getSystemService(Context.INPUT_SERVICE);
         if (im != null) im.registerInputDeviceListener(this, principal);
-        servidor = new ServidorIphone(this);
-        servidor.ligar();
-        principal.post(vigiarEndereco);
+        if (IPHONE) {
+            servidor = new ServidorIphone(this);
+            servidor.ligar();
+            principal.post(vigiarEndereco);
+        }
     }
 
     @Override
@@ -101,6 +106,8 @@ public class TeclaMenu extends AccessibilityService implements InputManager.Inpu
         if (i >= 0) {
             aviso("Jogador " + (i + 1) + " (" + JOGADORES.get(i) + ") desconectou.");
         }
+        // Controle caiu com a janela de pausa aberta: fecha para não travar a tela.
+        MenuJogo.fecharSeAberta();
     }
 
     @Override
