@@ -15,6 +15,8 @@ import java.io.FileOutputStream;
  */
 final class QrNavegador {
     static final File ARQUIVO = new File("/storage/emulated/0/pegasus-frontend/themes/roda/qr_navegador.png");
+    /** Arquivo opcional com o nome da box na internet (uma linha). */
+    static final File NOME_TXT = new File("/storage/emulated/0/controle-retro/nome.txt");
     private static String ultimo = "";
 
     private QrNavegador() {
@@ -23,14 +25,42 @@ final class QrNavegador {
     /** Gera de novo só se o endereço ou o código mudou. Chame fora da thread principal. */
     static synchronized void atualizar(String codigo) {
         String ip = ServidorNavegador.enderecoLocal();
-        // O QR leva o nome (controle.local), não o endereço numérico da box.
-        String url = ip == null ? "" : "http://" + MdnsNome.NOME + ":" + ServidorNavegador.PORTA + "/?c=" + codigo;
+        // Se houver um nome configurado (ex.: DuckDNS) que aponta para esta box, o QR leva o
+        // nome; senão leva o endereço numérico, que sempre funciona na rede de casa.
+        String host = ip;
+        String nome = nomeConfigurado();
+        if (ip != null && nome != null && apontaPara(nome, ip)) host = nome;
+        String url = ip == null ? "" : "http://" + host + ":" + ServidorNavegador.PORTA + "/?c=" + codigo;
         if (url.equals(ultimo) && ARQUIVO.isFile()) return;
         try {
             salvar(desenhar(url, codigo));
             ultimo = url;
         } catch (Exception ignorado) {
         }
+    }
+
+    /** Lê o nome de NOME_TXT ("fulano" vira "fulano.duckdns.org"). */
+    static String nomeConfigurado() {
+        try {
+            java.io.BufferedReader r = new java.io.BufferedReader(new java.io.FileReader(NOME_TXT));
+            String linha = r.readLine();
+            r.close();
+            if (linha == null) return null;
+            linha = linha.trim().toLowerCase(java.util.Locale.ROOT);
+            if (!linha.matches("[a-z0-9.-]{1,60}")) return null;
+            return linha.contains(".") ? linha : linha + ".duckdns.org";
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static boolean apontaPara(String nome, String ip) {
+        try {
+            for (java.net.InetAddress a : java.net.InetAddress.getAllByName(nome))
+                if (ip.equals(a.getHostAddress())) return true;
+        } catch (Exception ignorado) {
+        }
+        return false;
     }
 
     private static Bitmap desenhar(String url, String codigo) {

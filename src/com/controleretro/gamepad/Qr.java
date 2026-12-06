@@ -3,13 +3,16 @@ package com.controleretro.gamepad;
 import java.nio.charset.StandardCharsets;
 
 /**
- * Gerador de QR code mínimo (modo byte, correção M, versões 1 a 3, até 42 bytes).
+ * Gerador de QR code mínimo (modo byte, versões 1 a 4, até 78 bytes).
  * Suficiente para um endereço como http://192.168.0.10:8080. Java puro, sem Android.
  */
 final class Qr {
-    private static final int[] DADOS = {0, 16, 28, 44};   // palavras de dados por versão (nível M)
-    private static final int[] CORRECAO = {0, 10, 16, 26}; // palavras de correção por versão (nível M)
-    private static final int[] ALINHAMENTO = {0, 0, 18, 22};
+    // Versões 1-3 com correção M; versão 4 com correção L (um bloco só, até 78 bytes).
+    private static final int[] DADOS = {0, 16, 28, 44, 80};    // palavras de dados por versão
+    private static final int[] CORRECAO = {0, 10, 16, 26, 20}; // palavras de correção por versão
+    private static final int[] NIVEL = {0, 0, 0, 0, 1};        // bits do nível: M = 00, L = 01
+    private static final int[] ALINHAMENTO = {0, 0, 18, 22, 26};
+    private static final int MAIOR = 4;
 
     private Qr() {
     }
@@ -18,8 +21,8 @@ final class Qr {
     static boolean[][] matriz(String texto) {
         byte[] b = texto.getBytes(StandardCharsets.UTF_8);
         int v = 1;
-        while (v <= 3 && b.length + 2 > DADOS[v]) v++;
-        if (v > 3) throw new IllegalArgumentException("texto grande demais para o QR");
+        while (v <= MAIOR && b.length + 2 > DADOS[v]) v++;
+        if (v > MAIOR) throw new IllegalArgumentException("texto grande demais para o QR");
         int tam = 17 + 4 * v;
 
         // Fluxo de bits: modo byte (0100), tamanho (8 bits), dados, terminador, enchimento
@@ -60,7 +63,7 @@ final class Qr {
                 for (int dx = -2; dx <= 2; dx++)
                     marcar(m, fixo, c + dx, c + dy, Math.max(Math.abs(dx), Math.abs(dy)) != 1);
         }
-        formato(m, fixo, 0); // reserva as posições
+        formato(m, fixo, NIVEL[v], 0); // reserva as posições
 
         // Dados em zigue-zague
         int i = 0;
@@ -82,7 +85,7 @@ final class Qr {
         for (int y = 0; y < tam; y++)
             for (int x = 0; x < tam; x++)
                 if (!fixo[y][x] && (x + y) % 2 == 0) m[y][x] = !m[y][x];
-        formato(m, fixo, 0);
+        formato(m, fixo, NIVEL[v], 0);
         return m;
     }
 
@@ -107,9 +110,9 @@ final class Qr {
             }
     }
 
-    /** Informação de formato: nível M (bits 00) + máscara. */
-    private static void formato(boolean[][] m, boolean[][] fixo, int mascara) {
-        int dados = mascara; // (nível M = 0) << 3 | máscara
+    /** Informação de formato: nível (M = 00, L = 01) + máscara. */
+    private static void formato(boolean[][] m, boolean[][] fixo, int nivel, int mascara) {
+        int dados = (nivel << 3) | mascara;
         int r = dados;
         for (int i = 0; i < 10; i++) r = (r << 1) ^ ((r >>> 9) * 0x537);
         int bits = ((dados << 10) | r) ^ 0x5412;
