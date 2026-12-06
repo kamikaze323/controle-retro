@@ -13,7 +13,7 @@ App Android grátis que transforma o celular num **controle Bluetooth** (gamepad
 
 ## Como usar
 
-1. Baixe o `ControleRetro.apk` em **Releases** e instale (permita "instalar apps desconhecidos").
+1. No celular, baixe [ControleRetro.apk](https://github.com/kamikaze323/controle-retro/raw/main/apk/ControleRetro.apk) e instale (permita "instalar apps desconhecidos"). Na TV box vai o [ControleRetroBox.apk](https://github.com/kamikaze323/controle-retro/raw/main/apk/ControleRetroBox.apk).
 2. Na TV box, deixe o Bluetooth visível. Se a box tiver o app instalado, abra `Visivel`:
    `am start -n com.controleretro.box/com.controleretro.gamepad.Visivel`
 3. No celular, abra o app, toque em **Conectar à TV box** e escolha a box. Confirme na TV se pedir.
