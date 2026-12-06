@@ -1,27 +1,108 @@
 package com.controleretro.gamepad;
 
 import android.accessibilityservice.AccessibilityService;
+import android.content.Context;
 import android.content.Intent;
+import android.hardware.input.InputManager;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.SystemClock;
-import android.util.Log;
+import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
+import android.widget.Toast;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
- * Na TV box: quando um jogo do RetroArch está aberto e alguém aperta o botão MENU/SAIR
- * (BUTTON_MODE, o botão central dos controles), abre a mini janela do jogo.
+ * Na TV box:
+ * - abre a mini janela do jogo quando o botão MENU (BUTTON_MODE) é apertado no RetroArch;
+ * - avisa na TV quando um controle conecta ou sai;
+ * - acompanha a ordem dos jogadores. O RetroArch dá o Jogador 1 a quem aperta um botão
+ *   primeiro dentro do jogo, o 2 ao segundo, e assim por diante; aqui seguimos a mesma regra.
  */
-public class TeclaMenu extends AccessibilityService {
+public class TeclaMenu extends AccessibilityService implements InputManager.InputDeviceListener {
     static final String RETROARCH = "com.retroarch";
+
+    /** Nomes dos jogadores na ordem do jogo atual (lido pela mini janela). */
+    static final List<String> JOGADORES = new ArrayList<>();
+    private static final List<Integer> ORDEM = new ArrayList<>();
+
     private String pacote = "";
     private long ultimo;
+    private InputManager im;
+    private final Handler principal = new Handler(Looper.getMainLooper());
+
+    // ---------- Controles conectados ----------
+
+    static boolean ehControle(InputDevice d) {
+        return d != null && !d.isVirtual()
+                && (d.getSources() & InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD;
+    }
+
+    private int controlesConectados() {
+        int n = 0;
+        for (int id : InputDevice.getDeviceIds()) if (ehControle(InputDevice.getDevice(id))) n++;
+        return n;
+    }
+
+    private void aviso(final String texto) {
+        principal.post(new Runnable() {
+            public void run() {
+                Toast.makeText(TeclaMenu.this, texto, Toast.LENGTH_LONG).show();
+            }
+        });
+    }
+
+    @Override
+    protected void onServiceConnected() {
+        im = (InputManager) getSystemService(Context.INPUT_SERVICE);
+        if (im != null) im.registerInputDeviceListener(this, principal);
+    }
+
+    @Override
+    public void onDestroy() {
+        if (im != null) im.unregisterInputDeviceListener(this);
+        super.onDestroy();
+    }
+
+    @Override
+    public void onInputDeviceAdded(int id) {
+        InputDevice d = InputDevice.getDevice(id);
+        if (!ehControle(d)) return;
+        int n = controlesConectados();
+        aviso("🎮 " + d.getName() + " conectado. " + (n == 1 ? "1 controle pronto." : n + " controles prontos."));
+    }
+
+    @Override
+    public void onInputDeviceRemoved(int id) {
+        int i = ORDEM.indexOf(id);
+        if (i >= 0) {
+            aviso("Jogador " + (i + 1) + " (" + JOGADORES.get(i) + ") desconectou.");
+        }
+    }
+
+    @Override
+    public void onInputDeviceChanged(int id) {
+    }
+
+    // ---------- Qual app está na frente ----------
 
     @Override
     public void onAccessibilityEvent(AccessibilityEvent e) {
-        if (e.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && e.getPackageName() != null) {
-            String p = e.getPackageName().toString();
-            if (!p.equals("com.android.systemui")) pacote = p;
+        if (e.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED || e.getPackageName() == null) return;
+        String p = e.getPackageName().toString();
+        if (p.equals("com.android.systemui")) return;
+        boolean jogoNovo = RETROARCH.equals(p) && !RETROARCH.equals(pacote) && !getPackageName().equals(pacote);
+        pacote = p;
+        if (jogoNovo) {
+            // Um jogo começou (não é só a volta da mini janela): a ordem recomeça, como no RetroArch.
+            ORDEM.clear();
+            JOGADORES.clear();
+            if (controlesConectados() > 1)
+                aviso("Cada jogador aperte START, um de cada vez: o primeiro é o Jogador 1.");
         }
     }
 
@@ -38,8 +119,21 @@ public class TeclaMenu extends AccessibilityService {
         return pacote;
     }
 
+    private void anotarJogador(KeyEvent k) {
+        if (k.getAction() != KeyEvent.ACTION_DOWN || !RETROARCH.equals(pacote)) return;
+        InputDevice d = k.getDevice();
+        if (!ehControle(d) || ORDEM.contains(k.getDeviceId())) return;
+        ORDEM.add(k.getDeviceId());
+        JOGADORES.add(d.getName());
+        if (controlesConectados() > 1 || ORDEM.size() > 1)
+            aviso("Jogador " + ORDEM.size() + ": " + d.getName());
+    }
+
+    // ---------- Botões ----------
+
     @Override
     protected boolean onKeyEvent(KeyEvent k) {
+        anotarJogador(k);
         int codigo = k.getKeyCode();
         if (codigo == KeyEvent.KEYCODE_ENTER || codigo == KeyEvent.KEYCODE_ESCAPE) {
             // O celular manda Enter/Esc junto com A/B só para o Pegasus.
@@ -49,9 +143,7 @@ public class TeclaMenu extends AccessibilityService {
             return RETROARCH.equals(f) || getPackageName().equals(f);
         }
         if (codigo != KeyEvent.KEYCODE_BUTTON_MODE) return false;
-        String frente = pacoteNaFrente();
-        Log.i("ControleRetro", "MENU apertado, na frente: " + frente);
-        if (!RETROARCH.equals(frente)) return false;
+        if (!RETROARCH.equals(pacoteNaFrente())) return false;
         long agora = SystemClock.uptimeMillis();
         if (k.getAction() == KeyEvent.ACTION_DOWN && k.getRepeatCount() == 0 && agora - ultimo > 800) {
             ultimo = agora;

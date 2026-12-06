@@ -78,6 +78,18 @@ public class MenuJogo extends Activity {
         nome.setPadding(0, dp(2), 0, dp(14));
         painel.addView(nome);
 
+        if (!TeclaMenu.JOGADORES.isEmpty()) {
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < TeclaMenu.JOGADORES.size(); i++) {
+                if (i > 0) sb.append("\n");
+                sb.append("Jogador ").append(i + 1).append(": ").append(TeclaMenu.JOGADORES.get(i));
+            }
+            TextView jogadores = texto(14, 0xFF7FD1C1, false);
+            jogadores.setText(sb);
+            jogadores.setPadding(0, dp(-8), 0, dp(12));
+            painel.addView(jogadores);
+        }
+
         for (int i = 0; i < linhas.length; i++) {
             TextView t = texto(19, Color.WHITE, false);
             t.setPadding(dp(16), dp(10), dp(16), dp(10));
