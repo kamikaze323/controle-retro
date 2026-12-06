@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Controle Retro</string>
+    <string name="acessibilidade">Na TV box, abre o menu do jogo (salvar, carregar, sair) quando o botão MENU do controle é apertado durante um jogo do RetroArch. Só observa esse botão.</string>
+    <string name="menu_jogo">Menu do jogo</string>
 </resources>
