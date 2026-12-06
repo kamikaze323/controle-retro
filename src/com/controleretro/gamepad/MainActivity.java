@@ -34,7 +34,7 @@ import android.widget.TextView;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Transforma o celular num controle Bluetooth (HID gamepad) para a TV box. */
+/** Transforma o celular num controle remoto Bluetooth (HID) da TV box. */
 public class MainActivity extends Activity {
 
     private static final int PEDIDO_PERMISSAO = 1, PEDIDO_LIGAR_BT = 2;
@@ -95,27 +95,30 @@ public class MainActivity extends Activity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         prefs = getSharedPreferences("controle", MODE_PRIVATE);
 
-        FrameLayout raiz = new FrameLayout(this);
-        PadView pad = new PadView(this);
-        pad.ouvinte = new PadView.Ouvinte() { public void mudou(int b, int h) { enviar(b, h); } };
-        raiz.addView(pad, new FrameLayout.LayoutParams(-1, -1));
+        LinearLayout raiz = new LinearLayout(this);
+        raiz.setOrientation(LinearLayout.VERTICAL);
+        raiz.setBackgroundColor(0xFF101216);
 
-        LinearLayout meio = new LinearLayout(this);
-        meio.setOrientation(LinearLayout.VERTICAL);
-        meio.setGravity(Gravity.CENTER_HORIZONTAL);
+        // Barra de cima: situação da conexão e o botão de conectar.
+        LinearLayout barra = new LinearLayout(this);
+        barra.setOrientation(LinearLayout.HORIZONTAL);
+        barra.setGravity(Gravity.CENTER_VERTICAL);
+        barra.setPadding(dp(18), dp(10), dp(12), dp(4));
         status = new TextView(this);
-        status.setTextColor(Color.WHITE);
-        status.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-        status.setGravity(Gravity.CENTER);
-        status.setMaxWidth(dp(250));
-        status.setPadding(0, 0, 0, dp(8));
+        status.setTextColor(0xFFB8BFCC);
+        status.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         botaoConectar = new Button(this);
-        botaoConectar.setText("Conectar à TV box");
+        botaoConectar.setText("Conectar");
         botaoConectar.setAllCaps(false);
+        botaoConectar.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         botaoConectar.setOnClickListener(cliqueConectar);
-        meio.addView(status);
-        meio.addView(botaoConectar);
-        raiz.addView(meio, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
+        barra.addView(status, new LinearLayout.LayoutParams(0, -2, 1f));
+        barra.addView(botaoConectar, new LinearLayout.LayoutParams(-2, -2));
+        raiz.addView(barra, new LinearLayout.LayoutParams(-1, -2));
+
+        RemotoView remoto = new RemotoView(this);
+        remoto.ouvinte = new PadView.Ouvinte() { public void mudou(int b, int h) { enviar(b, h); } };
+        raiz.addView(remoto, new LinearLayout.LayoutParams(-1, 0, 1f));
 
         setContentView(raiz);
         esconderBarras();
@@ -173,7 +176,7 @@ public class MainActivity extends Activity {
             botaoConectar.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { pedirPermissoes(); } });
             return;
         }
-        botaoConectar.setText("Conectar à TV box");
+        botaoConectar.setText("Conectar");
         botaoConectar.setOnClickListener(cliqueConectar);
         iniciar();
     }
@@ -224,7 +227,7 @@ public class MainActivity extends Activity {
         public void onServiceConnected(int perfil, BluetoothProfile proxy) {
             hid = (BluetoothHidDevice) proxy;
             BluetoothHidDeviceAppSdpSettings sdp = new BluetoothHidDeviceAppSdpSettings(
-                    "Controle Retro", "Controle de jogo pelo celular", "Controle Retro",
+                    "Controle Retro", "Controle remoto da TV box", "Controle Retro",
                     (byte) (BluetoothHidDevice.SUBCLASS1_NONE | BluetoothHidDevice.SUBCLASS2_GAMEPAD), DESCRITOR);
             if (!hid.registerApp(sdp, null, null, getMainExecutor(), callback)) semSuporte();
         }
@@ -262,15 +265,15 @@ public class MainActivity extends Activity {
                 tentativas = 0;
                 procurandoSozinho = false;
                 prefs.edit().putString("ultimo", d.getAddress()).apply();
-                aviso("Conectado a " + nome(d) + ". Bom jogo!");
-                botaoConectar.setText("Trocar de TV box");
+                aviso("● Conectado a " + nome(d));
+                botaoConectar.setText("Trocar");
             } else if (estado == BluetoothProfile.STATE_CONNECTING) {
                 aviso("Conectando a " + nome(d) + "...");
             } else if (estado == BluetoothProfile.STATE_DISCONNECTED) {
                 if (host == null || d.equals(host)) {
                     boolean estava = conectado;
                     conectado = false;
-                    botaoConectar.setText("Conectar à TV box");
+                    botaoConectar.setText("Conectar");
                     if (estava || tentativas > 0) reconectarDepois(d);
                     else aviso("Não conectou em " + nome(d) + ". Toque abaixo para tentar de novo.");
                 }

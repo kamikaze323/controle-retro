@@ -4,6 +4,7 @@ import android.accessibilityservice.AccessibilityService;
 import android.content.Context;
 import android.content.Intent;
 import android.hardware.input.InputManager;
+import android.media.AudioManager;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
@@ -157,6 +158,34 @@ public class TeclaMenu extends AccessibilityService implements InputManager.Inpu
 
     // ---------- Botões ----------
 
+    /**
+     * Botões extras do controle remoto do celular, que chegam como botões de controle
+     * que nenhum jogo usa: C = volume +, Z = volume −, THUMBL = início, THUMBR = mudo.
+     */
+    private boolean botaoDoRemoto(KeyEvent k) {
+        int codigo = k.getKeyCode();
+        if (codigo != KeyEvent.KEYCODE_BUTTON_C && codigo != KeyEvent.KEYCODE_BUTTON_Z
+                && codigo != KeyEvent.KEYCODE_BUTTON_THUMBL && codigo != KeyEvent.KEYCODE_BUTTON_THUMBR) return false;
+        if (k.getAction() != KeyEvent.ACTION_DOWN) return true;
+        AudioManager som = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+        switch (codigo) {
+            case KeyEvent.KEYCODE_BUTTON_C:
+                if (som != null) som.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_RAISE, AudioManager.FLAG_SHOW_UI);
+                break;
+            case KeyEvent.KEYCODE_BUTTON_Z:
+                if (som != null) som.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_LOWER, AudioManager.FLAG_SHOW_UI);
+                break;
+            case KeyEvent.KEYCODE_BUTTON_THUMBR:
+                if (som != null) som.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_TOGGLE_MUTE, AudioManager.FLAG_SHOW_UI);
+                break;
+            default:
+                MenuJogo.fecharSeAberta();
+                performGlobalAction(GLOBAL_ACTION_HOME);
+                break;
+        }
+        return true;
+    }
+
     @Override
     protected boolean onKeyEvent(KeyEvent k) {
         anotarJogador(k);
@@ -168,6 +197,7 @@ public class TeclaMenu extends AccessibilityService implements InputManager.Inpu
             String f = pacoteNaFrente();
             return RETROARCH.equals(f) || getPackageName().equals(f);
         }
+        if (botaoDoRemoto(k)) return true;
         if (codigo != KeyEvent.KEYCODE_BUTTON_MODE) return false;
         if (!RETROARCH.equals(pacoteNaFrente())) return false;
         long agora = SystemClock.uptimeMillis();

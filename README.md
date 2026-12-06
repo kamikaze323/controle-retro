@@ -1,15 +1,17 @@
 # Controle Retro
 
-App Android grátis que transforma o celular num **controle Bluetooth** (gamepad) para TV box, Android TV ou PC. Não precisa de Wi-Fi nem de app instalado do outro lado: o celular aparece como um controle comum.
+App Android grátis que transforma o celular num **controle remoto Bluetooth da TV box**. Não precisa de Wi-Fi: o celular aparece para a box como um controle comum.
 
-- Direcional, A, B, X, Y, L, R, L2, R2, Select, Start e Menu
-- Vários dedos ao mesmo tempo, vibração ao tocar
-- Lembra a última TV box e reconecta sozinho
+- Direcional redondo com OK, Voltar, Início, Menu do jogo, Select, Start (▶❚❚), volume e mudo
+- Acha e conecta sozinho na TV box, e reconecta se a conexão cair
+- Vibra ao tocar; segurar o volume repete
+
+Início, volume e mudo saem como botões de controle que nenhum jogo usa (C, Z, THUMBL, THUMBR); o app da TV box os traduz.
 
 ## Dois apps
 
 - **ControleRetro.apk** (celular): só o controle. Pede apenas Bluetooth, então o Play Protect deixa instalar.
-- **ControleRetroBox.apk** (TV box): deixa a box visível (`Visivel`), esquece celulares pareados (`Esquecer`) e mostra a mini janela do jogo (Continuar / Salvar / Carregar / Sair) quando o botão MENU é apertado no RetroArch. Usa um serviço de acessibilidade, por isso fica separado do app do celular.
+- **ControleRetroBox.apk** (TV box): deixa a box visível (`Visivel`), esquece celulares pareados (`Esquecer`) mostra a mini janela do jogo (Continuar / Salvar / Carregar / Sair) quando o botão MENU é apertado no RetroArch, e faz Início, volume e mudo funcionarem. Usa um serviço de acessibilidade, por isso fica separado do app do celular.
 
 ## Como usar
 
@@ -19,12 +21,6 @@ App Android grátis que transforma o celular num **controle Bluetooth** (gamepad
 3. No celular, abra o app, toque em **Conectar à TV box** e escolha a box. Confirme na TV se pedir.
 
 Precisa de Android 9 ou mais novo, com suporte ao perfil Bluetooth HID Device (a maioria dos celulares). iPhone não permite isso.
-
-## iPhone (pelo navegador, só para jogar)
-
-O app da TV box também serve uma página de controle em `http://<ip-da-box>:8080` (sem internet, só a rede local). O iPhone entra no mesmo Wi-Fi, lê o QR que a box gera (`qr_iphone.png` no tema) e o controle abre no Safari. Ele escolhe Jogador 2, 3 ou 4 e os botões vão direto para o RetroArch pelo "network remote" (UDP 55400 + jogador − 1). O Jogador 1 e a navegação da roda ficam com o controle remoto ou com um Android.
-
-No `retroarch.cfg`: `network_remote_enable = "true"`, `network_remote_base_port = "55400"` e `network_remote_enable_user_p2/p3/p4 = "true"`.
 
 ## Botões enviados
 

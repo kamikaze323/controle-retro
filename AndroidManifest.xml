@@ -2,8 +2,8 @@
 <!-- App do CELULAR: só o controle. Sem acessibilidade, para o Play Protect deixar instalar. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.controleretro.gamepad"
-    android:versionCode="7"
-    android:versionName="1.6">
+    android:versionCode="8"
+    android:versionName="1.7">
 
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
     <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
@@ -24,7 +24,7 @@
         <activity
             android:name="com.controleretro.gamepad.MainActivity"
             android:exported="true"
-            android:screenOrientation="sensorLandscape"
+            android:screenOrientation="portrait"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize"
             android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen">
             <intent-filter>

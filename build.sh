@@ -19,7 +19,7 @@ compilar() {
   local extras=()
   if [ "$alvo" = celular ]; then
     manifesto="$AQUI/AndroidManifest.xml"; nome=ControleRetro
-    fontes="MainActivity PadView"
+    fontes="MainActivity PadView RemotoView"
   else
     manifesto="$AQUI/box/AndroidManifest.xml"; nome=ControleRetroBox
     fontes="Visivel Esquecer MenuJogo TeclaMenu Retro ServidorIphone Qr QrIphone"
