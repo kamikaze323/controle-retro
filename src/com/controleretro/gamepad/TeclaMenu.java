@@ -60,6 +60,7 @@ public class TeclaMenu extends AccessibilityService implements InputManager.Inpu
 
     /** Controle pelo navegador (qualquer celular na rede da casa, com o código da TV). */
     private ServidorNavegador servidor;
+    private MdnsNome nome;
 
     /** A cada minuto confere se o endereço da box mudou e refaz o QR do navegador. */
     private final Runnable vigiarEndereco = new Runnable() {
@@ -80,6 +81,8 @@ public class TeclaMenu extends AccessibilityService implements InputManager.Inpu
         if (im != null) im.registerInputDeviceListener(this, principal);
         servidor = new ServidorNavegador(this);
         servidor.ligar();
+        nome = new MdnsNome(this);
+        nome.ligar();
         pacote = pacoteNaFrente();
         servidor.telaMudou(pacote);
         principal.post(vigiarEndereco);
@@ -90,6 +93,7 @@ public class TeclaMenu extends AccessibilityService implements InputManager.Inpu
         if (im != null) im.unregisterInputDeviceListener(this);
         principal.removeCallbacks(vigiarEndereco);
         if (servidor != null) servidor.desligar();
+        if (nome != null) nome.desligar();
         super.onDestroy();
     }
 

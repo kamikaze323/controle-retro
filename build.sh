@@ -22,7 +22,7 @@ compilar() {
     fontes="MainActivity PadView RemotoView"
   else
     manifesto="$AQUI/box/AndroidManifest.xml"; nome=ControleRetroBox
-    fontes="Visivel Esquecer MenuJogo TeclaMenu Retro ServidorNavegador AdbLocal Qr QrNavegador"
+    fontes="Visivel Esquecer MenuJogo TeclaMenu Retro ServidorNavegador AdbLocal MdnsNome Qr QrNavegador"
     extras=(-A "$AQUI/box/assets")
   fi
   local OUT="$AQUI/build/$alvo"

@@ -23,7 +23,8 @@ final class QrNavegador {
     /** Gera de novo só se o endereço ou o código mudou. Chame fora da thread principal. */
     static synchronized void atualizar(String codigo) {
         String ip = ServidorNavegador.enderecoLocal();
-        String url = ip == null ? "" : "http://" + ip + ":" + ServidorNavegador.PORTA + "/?c=" + codigo;
+        // O QR leva o nome (controle.local), não o endereço numérico da box.
+        String url = ip == null ? "" : "http://" + MdnsNome.NOME + ":" + ServidorNavegador.PORTA + "/?c=" + codigo;
         if (url.equals(ultimo) && ARQUIVO.isFile()) return;
         try {
             salvar(desenhar(url, codigo));

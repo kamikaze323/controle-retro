@@ -415,6 +415,14 @@ for (const b of escolha.querySelectorAll('.jog button')) b.addEventListener('cli
 setInterval(virar, 500);
 $('estado').onclick = () => { if (aba === 'jogo') mostrarEscolha(); };
 
+// Tela cheia no primeiro toque: some a barra de endereço enquanto usa o controle.
+function telaCheia() {
+  const d = document.documentElement;
+  if (document.fullscreenElement || !d.requestFullscreen) return;
+  d.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
+}
+addEventListener('touchend', telaCheia, { passive: true });
+addEventListener('click', telaCheia);
 montarRemoto(); montarJogo(); conectar();
 </script>
 </body>
