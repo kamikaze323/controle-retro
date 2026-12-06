@@ -1,0 +1,37 @@
+# Controle Retro
+
+App Android grátis que transforma o celular num **controle Bluetooth** (gamepad) para TV box, Android TV ou PC. Não precisa de Wi-Fi nem de app instalado do outro lado: o celular aparece como um controle comum.
+
+- Direcional, A, B, X, Y, L, R, L2, R2, Select, Start e Menu
+- Vários dedos ao mesmo tempo, vibração ao tocar
+- Lembra a última TV box e reconecta sozinho
+
+## Como usar
+
+1. Baixe o `ControleRetro.apk` em **Releases** e instale (permita "instalar apps desconhecidos").
+2. Na TV box, deixe o Bluetooth visível. Se a box tiver o app instalado, abra `Visivel`:
+   `am start -n com.controleretro.gamepad/.Visivel`
+3. No celular, abra o app, toque em **Conectar à TV box** e escolha a box. Confirme na TV se pedir.
+
+Precisa de Android 9 ou mais novo, com suporte ao perfil Bluetooth HID Device (a maioria dos celulares). iPhone não permite isso.
+
+## Botões enviados
+
+| Toque | Botão do controle |
+|---|---|
+| A / B / X / Y | BUTTON_A / B / X / Y |
+| L / R / L2 / R2 | L1 / R1 / L2 / R2 |
+| Select / Start / Menu | SELECT / START / MODE |
+| Direcional | hat (D-pad) |
+
+## Compilar
+
+Precisa do JDK 17 e do Android SDK (build-tools 34, platform 34). Sem Gradle:
+
+```
+bash build.sh
+```
+
+O APK sai em `build/ControleRetro.apk`. A chave de assinatura fica em `assinatura/` (fora do git). Guarde-a: atualizações precisam da mesma chave.
+
+Licença MIT.
