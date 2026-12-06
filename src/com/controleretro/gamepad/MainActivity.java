@@ -21,16 +21,20 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.text.InputType;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
+import android.widget.CheckBox;
+import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -118,6 +122,7 @@ public class MainActivity extends Activity {
 
         RemotoView remoto = new RemotoView(this);
         remoto.ouvinte = new PadView.Ouvinte() { public void mudou(int b, int h) { enviar(b, h); } };
+        remoto.aoTeclado = new Runnable() { public void run() { abrirTeclado(); } };
         raiz.addView(remoto, new LinearLayout.LayoutParams(-1, 0, 1f));
 
         setContentView(raiz);
@@ -310,6 +315,130 @@ public class MainActivity extends Activity {
             relatorioTeclado[3] = k2;
             hid.sendReport(host, ID_TECLADO, relatorioTeclado);
         }
+    }
+
+    // ---------- Digitar na TV pelo teclado do celular ----------
+
+    private boolean digitando;
+
+    private void abrirTeclado() {
+        if (!conectado) {
+            aviso("Conecte à TV box antes de digitar.");
+            return;
+        }
+        LinearLayout caixa = new LinearLayout(this);
+        caixa.setOrientation(LinearLayout.VERTICAL);
+        caixa.setPadding(dp(20), dp(8), dp(20), 0);
+        TextView dica = new TextView(this);
+        dica.setText("Na TV, deixe o campo de texto selecionado. O que você escrever aqui é digitado lá.");
+        dica.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        final EditText campo = new EditText(this);
+        campo.setMinLines(3);
+        campo.setMaxLines(8);
+        campo.setGravity(Gravity.TOP | Gravity.START);
+        campo.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE
+                | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        campo.setText(prefs.getString("ultimo_texto", ""));
+        campo.selectAll();
+        final CheckBox enter = new CheckBox(this);
+        enter.setText("Apertar Enter no final");
+        enter.setChecked(prefs.getBoolean("enter_no_fim", false));
+        caixa.addView(dica);
+        caixa.addView(campo, new LinearLayout.LayoutParams(-1, -2));
+        caixa.addView(enter);
+
+        final AlertDialog d = new AlertDialog.Builder(this)
+                .setTitle("Digitar na TV")
+                .setView(caixa)
+                .setPositiveButton("Enviar", null)
+                .setNeutralButton("⌫ Apagar na TV", null)
+                .setNegativeButton("Fechar", null)
+                .create();
+        d.setOnShowListener(new android.content.DialogInterface.OnShowListener() {
+            public void onShow(android.content.DialogInterface di) {
+                d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(new View.OnClickListener() {
+                    public void onClick(View v) {
+                        String t = campo.getText().toString();
+                        prefs.edit().putString("ultimo_texto", t).putBoolean("enter_no_fim", enter.isChecked()).apply();
+                        digitar(t, enter.isChecked());
+                        d.dismiss();
+                    }
+                });
+                d.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(new View.OnClickListener() {
+                    public void onClick(View v) {
+                        digitarTeclas(new int[][]{{0, 0x2A}});   // Backspace, o diálogo continua aberto
+                    }
+                });
+            }
+        });
+        d.setOnDismissListener(new android.content.DialogInterface.OnDismissListener() {
+            public void onDismiss(android.content.DialogInterface di) { esconderBarras(); }
+        });
+        d.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE);
+        d.show();
+        campo.requestFocus();
+    }
+
+    /** Converte um caractere em {modificador, tecla} do teclado americano. null = não dá para digitar. */
+    private static int[] tecla(char c) {
+        final int SHIFT = 0x02;
+        if (c >= 'a' && c <= 'z') return new int[]{0, 0x04 + (c - 'a')};
+        if (c >= 'A' && c <= 'Z') return new int[]{SHIFT, 0x04 + (c - 'A')};
+        if (c >= '1' && c <= '9') return new int[]{0, 0x1E + (c - '1')};
+        if (c == '0') return new int[]{0, 0x27};
+        String simples = "\n\t -=[]\\;',./`";
+        int[] cod = {0x28, 0x2B, 0x2C, 0x2D, 0x2E, 0x2F, 0x30, 0x31, 0x33, 0x34, 0x36, 0x37, 0x38, 0x35};
+        int i = simples.indexOf(c);
+        if (i >= 0) return new int[]{0, cod[i]};
+        String comShift = "!@#$%^&*()_+{}|:\"<>?~";
+        int[] cod2 = {0x1E, 0x1F, 0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x2D, 0x2E, 0x2F, 0x30, 0x31, 0x33, 0x34, 0x36, 0x37, 0x38, 0x35};
+        i = comShift.indexOf(c);
+        if (i >= 0) return new int[]{SHIFT, cod2[i]};
+        return null;
+    }
+
+    private void digitar(String texto, boolean enterNoFim) {
+        // Acentos viram letra simples (ã → a, ç → c): o teclado Bluetooth da box é o americano.
+        String limpo = Normalizer.normalize(texto, Normalizer.Form.NFD).replaceAll("\\p{M}+", "");
+        List<int[]> teclas = new ArrayList<>();
+        for (int i = 0; i < limpo.length(); i++) {
+            int[] t = tecla(limpo.charAt(i));
+            if (t != null) teclas.add(t);
+        }
+        if (enterNoFim) teclas.add(new int[]{0, 0x28});
+        if (teclas.isEmpty()) return;
+        aviso("Digitando " + teclas.size() + " teclas na TV...");
+        digitarTeclas(teclas.toArray(new int[0][]));
+    }
+
+    private void digitarTeclas(final int[][] teclas) {
+        if (digitando || hid == null || !conectado || host == null) return;
+        digitando = true;
+        final BluetoothDevice alvo = host;
+        new Thread(new Runnable() {
+            public void run() {
+                byte[] r = new byte[8];
+                try {
+                    for (int[] t : teclas) {
+                        if (!conectado) break;
+                        r[0] = (byte) t[0];
+                        r[2] = (byte) t[1];
+                        hid.sendReport(alvo, ID_TECLADO, r);
+                        Thread.sleep(12);
+                        r[0] = 0;
+                        r[2] = 0;
+                        hid.sendReport(alvo, ID_TECLADO, r);
+                        Thread.sleep(12);
+                    }
+                } catch (InterruptedException ignorado) {
+                } finally {
+                    digitando = false;
+                    runOnUiThread(new Runnable() {
+                        public void run() { if (conectado) aviso("● Conectado a " + nome(alvo)); }
+                    });
+                }
+            }
+        }).start();
     }
 
     // ---------- Achar a TV box sozinho ----------

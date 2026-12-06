@@ -2,8 +2,8 @@
 <!-- App do CELULAR: só o controle. Sem acessibilidade, para o Play Protect deixar instalar. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.controleretro.gamepad"
-    android:versionCode="8"
-    android:versionName="1.7">
+    android:versionCode="9"
+    android:versionName="1.8">
 
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
     <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />

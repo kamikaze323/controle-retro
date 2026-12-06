@@ -3,6 +3,7 @@ package com.controleretro.gamepad;
 import android.accessibilityservice.AccessibilityService;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.ResolveInfo;
 import android.hardware.input.InputManager;
 import android.media.AudioManager;
 import android.os.Handler;
@@ -158,9 +159,35 @@ public class TeclaMenu extends AccessibilityService implements InputManager.Inpu
 
     // ---------- Botões ----------
 
+    static final String LAUNCHER_DA_BOX = "com.gathin.tvhome";
+
+    /** Abre o launcher normal da TV box (não o Pegasus, que também é uma tela inicial). */
+    private void abrirLauncher() {
+        Intent casa = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME);
+        // O launcher da Tanix W2 primeiro; os outros "inícios" (câmera, Daijishō) só se ele faltar.
+        try {
+            startActivity(new Intent(casa).setPackage(LAUNCHER_DA_BOX)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED));
+            return;
+        } catch (Exception ignorado) {
+        }
+        for (ResolveInfo r : getPackageManager().queryIntentActivities(casa, 0)) {
+            String pkg = r.activityInfo.packageName;
+            if (pkg.startsWith("org.pegasus_frontend") || pkg.equals("com.android.tv.settings")
+                    || pkg.equals("com.android.settings") || pkg.contains("fallbackhome")) continue;
+            try {
+                startActivity(new Intent(casa).setClassName(pkg, r.activityInfo.name)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED));
+                return;
+            } catch (Exception ignorado) {
+            }
+        }
+        performGlobalAction(GLOBAL_ACTION_HOME);
+    }
+
     /**
      * Botões extras do controle remoto do celular, que chegam como botões de controle
-     * que nenhum jogo usa: C = volume +, Z = volume −, THUMBL = início, THUMBR = mudo.
+     * que nenhum jogo usa: C = volume +, Z = volume −, THUMBL = launcher da TV box, THUMBR = mudo.
      */
     private boolean botaoDoRemoto(KeyEvent k) {
         int codigo = k.getKeyCode();
@@ -180,7 +207,7 @@ public class TeclaMenu extends AccessibilityService implements InputManager.Inpu
                 break;
             default:
                 MenuJogo.fecharSeAberta();
-                performGlobalAction(GLOBAL_ACTION_HOME);
+                abrirLauncher();
                 break;
         }
         return true;

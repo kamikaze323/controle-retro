@@ -21,6 +21,8 @@ public class RemotoView extends View {
     /** Bit de cada botão no relatório HID. A TV box traduz os extras (C, Z, THUMBL, THUMBR). */
     public static final int OK = PadView.A, VOLTAR = PadView.B, VOL_MAIS = 2, VOL_MENOS = 5,
             SELECT = PadView.SELECT, START = PadView.START, MENU = PadView.MENU, INICIO = 13, MUDO = 14;
+    /** Só no celular: abre a caixa de texto (não vai para a box). */
+    public static final int TECLADO = 15;
 
     private static final int FUNDO = 0xFF101216, CORPO = 0xFF1C2028, TECLA = 0xFF2B303A,
             TECLA_ACESA = 0xFF4A5262, TEXTO = 0xFFE9ECF2, APAGADO = 0xFF8A93A8, VERDE = 0xFF0F7B6C, ROXO = 0xFF6E56CF;
@@ -40,6 +42,7 @@ public class RemotoView extends View {
     }
 
     PadView.Ouvinte ouvinte;
+    Runnable aoTeclado;
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final List<Botao> botoes = new ArrayList<>();
     private final RectF corpo = new RectF();
@@ -92,6 +95,7 @@ public class RemotoView extends View {
         float y1 = h * 0.09f;
         redondo("⌂", "Início", INICIO, TECLA, cx - lado * 0.27f, y1, br);
         redondo("☰", "Menu do jogo", MENU, ROXO, cx + lado * 0.27f, y1, br);
+        redondo("⌨", "Teclado", TECLADO, TECLA, cx, y1, br * 0.85f);
 
         // Direcional redondo com OK no meio
         dx = cx; dy = h * 0.36f; dr = lado * 0.36f; okr = dr * 0.40f;
@@ -251,7 +255,8 @@ public class RemotoView extends View {
             estadoHat = hat;
             if (novo) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP,
                     HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
-            if (ouvinte != null) ouvinte.mudou(bts, hat);
+            if ((novos & (1 << TECLADO)) != 0 && aoTeclado != null) post(aoTeclado);
+            if (ouvinte != null) ouvinte.mudou(bts & ~(1 << TECLADO), hat);
             removeCallbacks(repetir);
             repetindo = (novos & (1 << VOL_MAIS)) != 0 ? VOL_MAIS : (novos & (1 << VOL_MENOS)) != 0 ? VOL_MENOS : -1;
             if (repetindo >= 0) { pulso = false; postDelayed(repetir, 450); }

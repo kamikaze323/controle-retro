@@ -5,6 +5,7 @@ App Android grátis que transforma o celular num **controle remoto Bluetooth da 
 - Direcional redondo com OK, Voltar, Início, Menu do jogo, Select, Start (▶❚❚), volume e mudo
 - Acha e conecta sozinho na TV box, e reconecta se a conexão cair
 - Vibra ao tocar; segurar o volume repete
+- **Teclado**: escreve no teclado do celular e o texto é digitado na TV (acentos viram letra simples)
 
 Início, volume e mudo saem como botões de controle que nenhum jogo usa (C, Z, THUMBL, THUMBR); o app da TV box os traduz.
 
@@ -28,7 +29,8 @@ Precisa de Android 9 ou mais novo, com suporte ao perfil Bluetooth HID Device (a
 |---|---|
 | OK / Voltar | BUTTON_A + Enter / BUTTON_B + Esc |
 | Select / Start / Menu do jogo | SELECT / START / MODE |
-| Início / Mudo | THUMBL / THUMBR |
+| Início (launcher da TV box) / Mudo | THUMBL / THUMBR |
+| Teclado | relatório de teclado (ID 2), teclado americano |
 | Volume + / − | BUTTON_C / BUTTON_Z |
 | Direcional | hat (D-pad) |
 
