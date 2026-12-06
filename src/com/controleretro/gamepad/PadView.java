@@ -83,7 +83,7 @@ public class PadView extends View {
 
         float py = h * 0.86f, ph = h * 0.09f, pw = w * 0.10f;
         botoes.add(retangulo("SELECT", SELECT, 0xFF3F4450, w * 0.37f - pw / 2, py, w * 0.37f + pw / 2, py + ph));
-        botoes.add(retangulo("MENU", MENU, 0xFF6E56CF, w * 0.50f - pw / 2, py, w * 0.50f + pw / 2, py + ph));
+        botoes.add(retangulo("SAIR", MENU, 0xFF6E56CF, w * 0.50f - pw / 2, py, w * 0.50f + pw / 2, py + ph));
         botoes.add(retangulo("START", START, 0xFF3F4450, w * 0.63f - pw / 2, py, w * 0.63f + pw / 2, py + ph));
     }
 
