@@ -35,7 +35,7 @@ import java.util.List;
 public class MainActivity extends Activity {
 
     private static final int PEDIDO_PERMISSAO = 1, PEDIDO_LIGAR_BT = 2;
-    private static final int ID_RELATORIO = 1;
+    private static final int ID_RELATORIO = 1, ID_TECLADO = 2;
 
     /** Gamepad: 16 botões, direcional (hat) e um analógico X/Y parado no centro. */
     private static final byte[] DESCRITOR = bytes(
@@ -47,7 +47,17 @@ public class MainActivity extends Activity {
             0x65, 0x00, 0x75, 0x04, 0x95, 0x01, 0x81, 0x03,
             0x09, 0x30, 0x09, 0x31, 0x15, 0x81, 0x25, 0x7F,
             0x75, 0x08, 0x95, 0x02, 0x81, 0x02,
+            0xC0,
+            // Teclado: o Pegasus (menu da box) ignora botões de controle, mas entende Enter e Esc.
+            0x05, 0x01, 0x09, 0x06, 0xA1, 0x01, 0x85, ID_TECLADO,
+            0x05, 0x07, 0x19, 0xE0, 0x29, 0xE7, 0x15, 0x00, 0x25, 0x01,
+            0x75, 0x01, 0x95, 0x08, 0x81, 0x02,
+            0x75, 0x08, 0x95, 0x01, 0x81, 0x03,
+            0x05, 0x07, 0x19, 0x00, 0x29, 0x65, 0x15, 0x00, 0x25, 0x65,
+            0x75, 0x08, 0x95, 0x06, 0x81, 0x00,
             0xC0);
+
+    private static final int TECLA_ENTER = 0x28, TECLA_ESC = 0x29;
 
     private static byte[] bytes(int... v) {
         byte[] b = new byte[v.length];
@@ -60,6 +70,7 @@ public class MainActivity extends Activity {
     private BluetoothDevice host, pendente;
     private boolean registrado, conectado, receptorLigado;
     private final byte[] relatorio = {0, 0, PadView.HAT_SOLTO, 0, 0};
+    private final byte[] relatorioTeclado = new byte[8];
 
     private TextView status;
     private Button botaoConectar;
@@ -261,7 +272,7 @@ public class MainActivity extends Activity {
 
         @Override
         public void onGetReport(BluetoothDevice d, byte tipo, byte id, int tamanho) {
-            hid.replyReport(d, tipo, id, relatorio);
+            hid.replyReport(d, tipo, id, id == ID_TECLADO ? relatorioTeclado : relatorio);
         }
 
         @Override
@@ -274,7 +285,21 @@ public class MainActivity extends Activity {
         relatorio[0] = (byte) (botoes & 0xFF);
         relatorio[1] = (byte) ((botoes >> 8) & 0xFF);
         relatorio[2] = (byte) hat;
-        if (hid != null && conectado && host != null) hid.sendReport(host, ID_RELATORIO, relatorio);
+        if (hid == null || !conectado || host == null) return;
+        hid.sendReport(host, ID_RELATORIO, relatorio);
+
+        // A também vira Enter e B vira Esc, para o menu da box (Pegasus).
+        // Dentro do jogo, o serviço da box descarta essas duas teclas.
+        byte k1 = 0, k2 = 0;
+        if ((botoes & (1 << PadView.A)) != 0) k1 = (byte) TECLA_ENTER;
+        if ((botoes & (1 << PadView.B)) != 0) {
+            if (k1 == 0) k1 = (byte) TECLA_ESC; else k2 = (byte) TECLA_ESC;
+        }
+        if (k1 != relatorioTeclado[2] || k2 != relatorioTeclado[3]) {
+            relatorioTeclado[2] = k1;
+            relatorioTeclado[3] = k2;
+            hid.sendReport(host, ID_TECLADO, relatorioTeclado);
+        }
     }
 
     // ---------- Escolher a TV box ----------

@@ -40,10 +40,18 @@ public class TeclaMenu extends AccessibilityService {
 
     @Override
     protected boolean onKeyEvent(KeyEvent k) {
-        if (k.getKeyCode() != KeyEvent.KEYCODE_BUTTON_MODE) return false;
+        int codigo = k.getKeyCode();
+        if (codigo == KeyEvent.KEYCODE_ENTER || codigo == KeyEvent.KEYCODE_ESCAPE) {
+            // O celular manda Enter/Esc junto com A/B só para o Pegasus.
+            // No jogo e na mini janela eles duplicariam o botão, então somem aqui.
+            if (k.getDeviceId() <= 0 || k.getDevice() == null || k.getDevice().isVirtual()) return false;
+            String f = pacoteNaFrente();
+            return RETROARCH.equals(f) || getPackageName().equals(f);
+        }
+        if (codigo != KeyEvent.KEYCODE_BUTTON_MODE) return false;
         String frente = pacoteNaFrente();
-        Log.i("ControleRetro", "MENU apertado, na frente: " + frente + " / evento: " + pacote);
-        if (!RETROARCH.equals(frente) && !RETROARCH.equals(pacote)) return false;
+        Log.i("ControleRetro", "MENU apertado, na frente: " + frente);
+        if (!RETROARCH.equals(frente)) return false;
         long agora = SystemClock.uptimeMillis();
         if (k.getAction() == KeyEvent.ACTION_DOWN && k.getRepeatCount() == 0 && agora - ultimo > 800) {
             ultimo = agora;
