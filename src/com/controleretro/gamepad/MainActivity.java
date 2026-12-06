@@ -4,6 +4,7 @@ import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.bluetooth.BluetoothAdapter;
+import android.bluetooth.BluetoothClass;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothHidDevice;
 import android.bluetooth.BluetoothHidDeviceAppSdpSettings;
@@ -18,6 +19,8 @@ import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
@@ -75,6 +78,11 @@ public class MainActivity extends Activity {
     private TextView status;
     private Button botaoConectar;
     private SharedPreferences prefs;
+
+    private final Handler principal = new Handler(Looper.getMainLooper());
+    /** Procurando a TV box sozinho (sem a lista aberta). */
+    private boolean procurandoSozinho, naTela;
+    private int tentativas;
 
     private AlertDialog dialogo;
     private ArrayAdapter<String> listaAdapter;
@@ -193,8 +201,13 @@ public class MainActivity extends Activity {
         }
         if (hid == null) {
             aviso("Ativando o modo controle...");
-            if (!bt.getProfileProxy(this, ouvinteProxy, BluetoothProfile.HID_DEVICE))
-                aviso("Este celular não aceita funcionar como controle Bluetooth.");
+            if (!bt.getProfileProxy(this, ouvinteProxy, BluetoothProfile.HID_DEVICE)) {
+                semSuporte();
+                return;
+            }
+            principal.postDelayed(new Runnable() {
+                public void run() { if (!registrado) semSuporte(); }
+            }, 8000);
         }
     }
 
@@ -213,8 +226,7 @@ public class MainActivity extends Activity {
             BluetoothHidDeviceAppSdpSettings sdp = new BluetoothHidDeviceAppSdpSettings(
                     "Controle Retro", "Controle de jogo pelo celular", "Controle Retro",
                     (byte) (BluetoothHidDevice.SUBCLASS1_NONE | BluetoothHidDevice.SUBCLASS2_GAMEPAD), DESCRITOR);
-            if (!hid.registerApp(sdp, null, null, getMainExecutor(), callback))
-                aviso("Não foi possível ativar o modo controle. Feche e abra o app de novo.");
+            if (!hid.registerApp(sdp, null, null, getMainExecutor(), callback)) semSuporte();
         }
 
         @Override
@@ -239,16 +251,7 @@ public class MainActivity extends Activity {
                 hid.connect(plugado);
                 return;
             }
-            String ultimo = prefs.getString("ultimo", null);
-            if (ultimo != null) {
-                BluetoothDevice d = bt.getRemoteDevice(ultimo);
-                if (d.getBondState() == BluetoothDevice.BOND_BONDED) {
-                    aviso("Conectando a " + nome(d) + "...");
-                    hid.connect(d);
-                    return;
-                }
-            }
-            aviso("Na TV box, abra \"Controle e ajustes\" > \"Parear celular\". Depois toque abaixo.");
+            conectarSozinho();
         }
 
         @Override
@@ -256,6 +259,8 @@ public class MainActivity extends Activity {
             if (estado == BluetoothProfile.STATE_CONNECTED) {
                 host = d;
                 conectado = true;
+                tentativas = 0;
+                procurandoSozinho = false;
                 prefs.edit().putString("ultimo", d.getAddress()).apply();
                 aviso("Conectado a " + nome(d) + ". Bom jogo!");
                 botaoConectar.setText("Trocar de TV box");
@@ -263,9 +268,11 @@ public class MainActivity extends Activity {
                 aviso("Conectando a " + nome(d) + "...");
             } else if (estado == BluetoothProfile.STATE_DISCONNECTED) {
                 if (host == null || d.equals(host)) {
+                    boolean estava = conectado;
                     conectado = false;
-                    aviso("Desconectado de " + nome(d) + ". Toque abaixo para conectar de novo.");
                     botaoConectar.setText("Conectar à TV box");
+                    if (estava || tentativas > 0) reconectarDepois(d);
+                    else aviso("Não conectou em " + nome(d) + ". Toque abaixo para tentar de novo.");
                 }
             }
         }
@@ -302,6 +309,78 @@ public class MainActivity extends Activity {
         }
     }
 
+    // ---------- Achar a TV box sozinho ----------
+
+    private void semSuporte() {
+        if (registrado) return;
+        aviso("Este celular não aceita virar controle Bluetooth (o fabricante bloqueou essa função). Use outro celular Android.");
+        botaoConectar.setVisibility(View.GONE);
+    }
+
+    /** É uma TV box / TV (e não fone, celular ou caixa de som)? */
+    private static boolean ehTvBox(BluetoothDevice d) {
+        String n = d.getName() == null ? "" : d.getName().toLowerCase();
+        if (n.equals("w2") || n.contains("tv box") || n.contains("tvbox") || n.contains("tanix")) return true;
+        BluetoothClass c = d.getBluetoothClass();
+        if (c == null) return false;
+        int dev = c.getDeviceClass();
+        return dev == BluetoothClass.Device.AUDIO_VIDEO_SET_TOP_BOX
+                || dev == BluetoothClass.Device.AUDIO_VIDEO_VIDEO_DISPLAY_AND_LOUDSPEAKER
+                || dev == BluetoothClass.Device.AUDIO_VIDEO_VIDEO_MONITOR
+                || dev == BluetoothClass.Device.AUDIO_VIDEO_VIDEO_CONFERENCING;
+    }
+
+    /** Conecta na última TV box, ou numa TV box já pareada, ou sai procurando. */
+    private void conectarSozinho() {
+        if (hid == null || !registrado || conectado) return;
+        String ultimo = prefs.getString("ultimo", null);
+        BluetoothDevice alvo = null;
+        if (ultimo != null) {
+            BluetoothDevice d = bt.getRemoteDevice(ultimo);
+            if (d.getBondState() == BluetoothDevice.BOND_BONDED) alvo = d;
+        }
+        if (alvo == null) for (BluetoothDevice d : bt.getBondedDevices()) {
+            if (ehTvBox(d)) { alvo = d; break; }
+        }
+        if (alvo != null) {
+            aviso("Conectando a " + nome(alvo) + "...");
+            hid.connect(alvo);
+            return;
+        }
+        procurandoSozinho = true;
+        aviso("Procurando a TV box...\nNa TV, abra \"Controle e ajustes\" > \"Parear celular como controle\".");
+        bt.startDiscovery();
+    }
+
+    /** A conexão caiu: tenta de novo sozinho algumas vezes. */
+    private void reconectarDepois(final BluetoothDevice d) {
+        if (!naTela || tentativas >= 10) {
+            tentativas = 0;
+            aviso("Desconectado de " + nome(d) + ". Toque abaixo para conectar de novo.");
+            return;
+        }
+        tentativas++;
+        aviso("Reconectando a " + nome(d) + "...");
+        principal.postDelayed(new Runnable() {
+            public void run() {
+                if (!conectado && hid != null && registrado) hid.connect(d);
+            }
+        }, 2500);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        naTela = true;
+        if (hid != null && registrado && !conectado) conectarSozinho();
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        naTela = false;
+    }
+
     // ---------- Escolher a TV box ----------
 
     private String nome(BluetoothDevice d) {
@@ -311,8 +390,17 @@ public class MainActivity extends Activity {
 
     private void adicionar(BluetoothDevice d) {
         for (BluetoothDevice x : listaDevs) if (x.getAddress().equals(d.getAddress())) return;
-        listaDevs.add(d);
-        listaNomes.add(nome(d) + (d.getBondState() == BluetoothDevice.BOND_BONDED ? "  (já pareado)" : ""));
+        BluetoothClass c = d.getBluetoothClass();
+        int maior = c == null ? BluetoothClass.Device.Major.UNCATEGORIZED : c.getMajorDeviceClass();
+        boolean box = ehTvBox(d);
+        // Esconde celulares, fones, relógios etc.: só interessa a TV box.
+        if (!box && (maior == BluetoothClass.Device.Major.PHONE || maior == BluetoothClass.Device.Major.AUDIO_VIDEO
+                || maior == BluetoothClass.Device.Major.WEARABLE || maior == BluetoothClass.Device.Major.HEALTH
+                || maior == BluetoothClass.Device.Major.PERIPHERAL || maior == BluetoothClass.Device.Major.IMAGING)) return;
+        String rotulo = (box ? "📺 " : "") + nome(d) + (d.getBondState() == BluetoothDevice.BOND_BONDED ? "  (já pareado)" : "");
+        int pos = box ? 0 : listaDevs.size();
+        listaDevs.add(pos, d);
+        listaNomes.add(pos, rotulo);
         if (listaAdapter != null) listaAdapter.notifyDataSetChanged();
     }
 
@@ -365,6 +453,12 @@ public class MainActivity extends Activity {
             String acao = i.getAction();
             BluetoothDevice d = i.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE);
             if (BluetoothDevice.ACTION_FOUND.equals(acao)) {
+                if (d != null && procurandoSozinho && ehTvBox(d)) {
+                    procurandoSozinho = false;
+                    bt.cancelDiscovery();
+                    conectar(d);
+                    return;
+                }
                 if (d != null && d.getName() != null && dialogo != null && dialogo.isShowing()) adicionar(d);
             } else if (BluetoothDevice.ACTION_BOND_STATE_CHANGED.equals(acao)) {
                 if (d == null || pendente == null || !d.equals(pendente)) return;
@@ -374,9 +468,13 @@ public class MainActivity extends Activity {
                     if (hid != null) hid.connect(d);
                 } else if (estado == BluetoothDevice.BOND_NONE) {
                     pendente = null;
-                    aviso("O pareamento não foi aceito. Tente de novo.");
+                    aviso("O pareamento não foi aceito. Tente de novo, ou pareie a W2 nas configurações de Bluetooth do celular e volte aqui.");
                 }
             } else if (BluetoothAdapter.ACTION_DISCOVERY_FINISHED.equals(acao)) {
+                if (procurandoSozinho) {
+                    procurandoSozinho = false;
+                    aviso("Não achei a TV box. Na TV, abra \"Controle e ajustes\" > \"Parear celular como controle\" e toque abaixo.");
+                }
                 if (dialogo != null && dialogo.isShowing())
                     dialogo.setTitle(listaDevs.isEmpty()
                             ? "Nenhuma TV box achada. Deixe a box visível e tente de novo."
@@ -388,6 +486,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        principal.removeCallbacksAndMessages(null);
         if (receptorLigado) unregisterReceiver(receptor);
         if (hid != null) {
             hid.unregisterApp();
