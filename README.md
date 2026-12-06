@@ -11,14 +11,14 @@ Início, volume e mudo saem como botões de controle que nenhum jogo usa (C, Z, 
 ## Dois apps
 
 - **ControleRetro.apk** (celular): só o controle. Pede apenas Bluetooth, então o Play Protect deixa instalar.
-- **ControleRetroBox.apk** (TV box): deixa a box visível (`Visivel`), esquece celulares pareados (`Esquecer`) mostra a mini janela do jogo (Continuar / Salvar / Carregar / Sair) quando o botão MENU é apertado no RetroArch, e faz Início, volume e mudo funcionarem. Usa um serviço de acessibilidade, por isso fica separado do app do celular.
+- **ControleRetroBox.apk** (TV box): deixa a box visível (`Visivel`), esquece celulares pareados (`Esquecer`), mostra a mini janela do jogo (Continuar / Salvar / Carregar / Sair) quando o botão MENU é apertado no RetroArch, e faz Início, volume e mudo funcionarem. Usa um serviço de acessibilidade, por isso fica separado do app do celular.
 
 ## Como usar
 
 1. No celular, baixe [ControleRetro.apk](https://github.com/kamikaze323/controle-retro/raw/main/apk/ControleRetro.apk) e instale (permita "instalar apps desconhecidos"). Na TV box vai o [ControleRetroBox.apk](https://github.com/kamikaze323/controle-retro/raw/main/apk/ControleRetroBox.apk).
 2. Na TV box, deixe o Bluetooth visível. Se a box tiver o app instalado, abra `Visivel`:
    `am start -n com.controleretro.box/com.controleretro.gamepad.Visivel`
-3. No celular, abra o app, toque em **Conectar à TV box** e escolha a box. Confirme na TV se pedir.
+3. No celular, abra o app, e ele conecta sozinho na box (ou toque em **Conectar** e escolha a box). Confirme na TV se pedir.
 
 Precisa de Android 9 ou mais novo, com suporte ao perfil Bluetooth HID Device (a maioria dos celulares). iPhone não permite isso.
 
@@ -26,9 +26,10 @@ Precisa de Android 9 ou mais novo, com suporte ao perfil Bluetooth HID Device (a
 
 | Toque | Botão do controle |
 |---|---|
-| A / B / X / Y | BUTTON_A / B / X / Y |
-| L / R / L2 / R2 | L1 / R1 / L2 / R2 |
-| Select / Start / Menu | SELECT / START / MODE |
+| OK / Voltar | BUTTON_A + Enter / BUTTON_B + Esc |
+| Select / Start / Menu do jogo | SELECT / START / MODE |
+| Início / Mudo | THUMBL / THUMBR |
+| Volume + / − | BUTTON_C / BUTTON_Z |
 | Direcional | hat (D-pad) |
 
 ## Compilar
