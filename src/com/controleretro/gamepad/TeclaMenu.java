@@ -56,15 +56,34 @@ public class TeclaMenu extends AccessibilityService implements InputManager.Inpu
         });
     }
 
+    private ServidorIphone servidor;
+
+    /** A cada minuto confere se o endereço da box mudou e refaz o QR do iPhone. */
+    private final Runnable vigiarEndereco = new Runnable() {
+        public void run() {
+            new Thread(new Runnable() {
+                public void run() {
+                    QrIphone.atualizar();
+                }
+            }).start();
+            principal.postDelayed(this, 60000);
+        }
+    };
+
     @Override
     protected void onServiceConnected() {
         im = (InputManager) getSystemService(Context.INPUT_SERVICE);
         if (im != null) im.registerInputDeviceListener(this, principal);
+        servidor = new ServidorIphone(this);
+        servidor.ligar();
+        principal.post(vigiarEndereco);
     }
 
     @Override
     public void onDestroy() {
         if (im != null) im.unregisterInputDeviceListener(this);
+        principal.removeCallbacks(vigiarEndereco);
+        if (servidor != null) servidor.desligar();
         super.onDestroy();
     }
 

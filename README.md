@@ -20,6 +20,12 @@ App Android grátis que transforma o celular num **controle Bluetooth** (gamepad
 
 Precisa de Android 9 ou mais novo, com suporte ao perfil Bluetooth HID Device (a maioria dos celulares). iPhone não permite isso.
 
+## iPhone (pelo navegador, só para jogar)
+
+O app da TV box também serve uma página de controle em `http://<ip-da-box>:8080` (sem internet, só a rede local). O iPhone entra no mesmo Wi-Fi, lê o QR que a box gera (`qr_iphone.png` no tema) e o controle abre no Safari. Ele escolhe Jogador 2, 3 ou 4 e os botões vão direto para o RetroArch pelo "network remote" (UDP 55400 + jogador − 1). O Jogador 1 e a navegação da roda ficam com o controle remoto ou com um Android.
+
+No `retroarch.cfg`: `network_remote_enable = "true"`, `network_remote_base_port = "55400"` e `network_remote_enable_user_p2/p3/p4 = "true"`.
+
 ## Botões enviados
 
 | Toque | Botão do controle |

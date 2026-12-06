@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Controle Retro">
+<title>Controle Retro · iPhone</title>
+<style>
+  * { box-sizing: border-box; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: #15171c; color: #fff; font-family: -apple-system, system-ui, Roboto, sans-serif; overflow: hidden; touch-action: none; overscroll-behavior: none; }
+  #pad { position: fixed; inset: 0; }
+  .topo { position: absolute; top: max(8px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); text-align: center; font-size: 13px; color: #b8bfcc; pointer-events: auto; }
+  .topo b { color: #fff; }
+  .selo { display: inline-block; background: #e9ecf2; color: #15171c; border-radius: 999px; padding: 2px 10px; font-weight: 700; font-size: 12px; margin-bottom: 4px; }
+  #estado { font-size: 12px; }
+  #trocar { margin-top: 4px; background: none; border: 1px solid #3f4450; color: #b8bfcc; border-radius: 999px; padding: 3px 12px; font-size: 12px; }
+  .bt { position: absolute; display: flex; align-items: center; justify-content: center; font-weight: 800; color: #fff; }
+  .bt.on { filter: brightness(1.45); transform: scale(0.94); }
+  .redondo { border-radius: 50%; font-size: 6vmin; }
+  .pilula { border-radius: 999px; font-size: 3.2vmin; background: #3f4450; }
+  .ombro { border-radius: 999px; font-size: 4vmin; background: #5b6170; }
+  #dpad { position: absolute; }
+  #dpad .braco { position: absolute; background: #3f4450; border-radius: 10px; }
+  #dpad .braco.on { background: #8a93a8; }
+  #virar, #escolha { position: fixed; inset: 0; background: #15171cf2; display: none; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px; z-index: 10; }
+  #escolha h1 { font-size: 22px; margin: 0 0 6px; }
+  #escolha p { color: #b8bfcc; margin: 0 0 18px; font-size: 14px; max-width: 420px; }
+  .jog { display: flex; gap: 14px; }
+  .jog button { width: 84px; height: 84px; border-radius: 18px; border: 2px solid #0f7b6c; background: #1b1e24; color: #fff; font-size: 30px; font-weight: 800; }
+  .jog button small { display: block; font-size: 11px; font-weight: 500; color: #7fd1c1; }
+  .jog button:disabled { opacity: .35; border-color: #3f4450; }
+  #aviso { color: #ffb4b4; min-height: 20px; margin-top: 12px; font-size: 14px; }
+  @media (orientation: portrait) { #virar { display: flex; } }
+</style>
+</head>
+<body>
+<div id="pad">
+  <div id="dpad"></div>
+</div>
+
+<div class="topo">
+  <div class="selo">iPhone · navegador</div><br>
+  <b id="quem">Controle Retro</b> <span id="estado">conectando…</span><br>
+  <button id="trocar">trocar jogador</button>
+</div>
+
+<div id="escolha">
+  <h1>Você é qual jogador?</h1>
+  <p>Este controle é para jogar como Jogador 2, 3 ou 4. O Jogador 1 é quem escolhe o jogo na TV (controle remoto ou app Android).</p>
+  <div class="jog">
+    <button data-j="2">2<small>livre</small></button>
+    <button data-j="3">3<small>livre</small></button>
+    <button data-j="4">4<small>livre</small></button>
+  </div>
+  <div id="aviso"></div>
+</div>
+
+<div id="virar">
+  <h1 style="font-size:22px">Vire o celular deitado 📱↔️</h1>
+  <p style="color:#b8bfcc">O controle funciona na horizontal.</p>
+</div>
+
+<script>
+// Botões do RetroPad (ids do RetroArch)
+const ID = { B:0, Y:1, SELECT:2, START:3, UP:4, DOWN:5, LEFT:6, RIGHT:7, A:8, X:9, L:10, R:11, L2:12, R2:13 };
+const pad = document.getElementById('pad'), dpad = document.getElementById('dpad');
+let botoes = [], dp = { x:0, y:0, r:0 }, mascara = 0, jogador = Number(localStorage.getItem('jogador') || 0);
+let ws = null, ocupados = [];
+
+function bt(rot, id, cor, classe) {
+  const e = document.createElement('div');
+  e.className = 'bt ' + classe; e.textContent = rot; e.dataset.id = id;
+  if (cor) e.style.background = cor;
+  pad.appendChild(e); botoes.push(e); return e;
+}
+const faces = { X: bt('X', ID.X, '#3e7bfa', 'redondo'), A: bt('A', ID.A, '#e5484d', 'redondo'),
+                B: bt('B', ID.B, '#f5c518', 'redondo'), Y: bt('Y', ID.Y, '#30a46c', 'redondo') };
+const ombros = { L: bt('L', ID.L, null, 'ombro'), L2: bt('L2', ID.L2, null, 'pilula'),
+                 R2: bt('R2', ID.R2, null, 'pilula'), R: bt('R', ID.R, null, 'ombro') };
+const meio = { SELECT: bt('SELECT', ID.SELECT, null, 'pilula'), START: bt('START', ID.START, null, 'pilula') };
+const bracos = {};
+for (const d of ['UP','DOWN','LEFT','RIGHT']) { const b = document.createElement('div'); b.className = 'braco'; dpad.appendChild(b); bracos[d] = b; }
+
+function pos(e, x, y, w, h) { Object.assign(e.style, { left: (x - w/2) + 'px', top: (y - h/2) + 'px', width: w + 'px', height: h + 'px' }); }
+function montar() {
+  const w = innerWidth, h = innerHeight, r = Math.min(w * 0.15, h * 0.30);
+  dp = { x: w * 0.18, y: h * 0.60, r };
+  Object.assign(dpad.style, { left: (dp.x - r) + 'px', top: (dp.y - r) + 'px', width: 2*r + 'px', height: 2*r + 'px' });
+  const bw = r * 0.66;
+  pos(bracos.UP, r, r/2, bw, r); pos(bracos.DOWN, r, 1.5*r, bw, r);
+  pos(bracos.LEFT, r/2, r, r, bw); pos(bracos.RIGHT, 1.5*r, r, r, bw);
+  const cx = w * 0.82, cy = h * 0.60, s = r * 0.68, br = r * 0.72;
+  pos(faces.X, cx, cy - s, br, br); pos(faces.A, cx + s, cy, br, br);
+  pos(faces.B, cx, cy + s, br, br); pos(faces.Y, cx - s, cy, br, br);
+  const th = h * 0.13, ty = h * 0.04 + th/2;
+  pos(ombros.L, w*0.125, ty, w*0.19, th); pos(ombros.L2, w*0.295, ty, w*0.11, th);
+  pos(ombros.R2, w*0.705, ty, w*0.11, th); pos(ombros.R, w*0.875, ty, w*0.19, th);
+  pos(meio.SELECT, w*0.40, h*0.905, w*0.12, h*0.09); pos(meio.START, w*0.60, h*0.905, w*0.12, h*0.09);
+}
+addEventListener('resize', montar); montar();
+
+function dentro(e, x, y) {
+  const b = e.getBoundingClientRect(), mx = b.width * 0.18, my = b.height * 0.18;
+  return x >= b.left - mx && x <= b.right + mx && y >= b.top - my && y <= b.bottom + my;
+}
+function lerToques(lista) {
+  let m = 0;
+  for (const t of lista) {
+    const ax = t.clientX - dp.x, ay = t.clientY - dp.y, d = Math.hypot(ax, ay);
+    if (d <= dp.r * 1.35) {
+      if (d > dp.r * 0.18) {
+        let g = Math.atan2(ax, -ay) * 180 / Math.PI; if (g < 0) g += 360;
+        const s = Math.floor((g + 22.5) / 45) % 8; // 0 cima, 2 direita, 4 baixo, 6 esquerda
+        if (s === 7 || s === 0 || s === 1) m |= 1 << ID.UP;
+        if (s === 1 || s === 2 || s === 3) m |= 1 << ID.RIGHT;
+        if (s === 3 || s === 4 || s === 5) m |= 1 << ID.DOWN;
+        if (s === 5 || s === 6 || s === 7) m |= 1 << ID.LEFT;
+      }
+      continue;
+    }
+    for (const e of botoes) if (dentro(e, t.clientX, t.clientY)) m |= 1 << Number(e.dataset.id);
+  }
+  return m;
+}
+function atualizar(m) {
+  if (m === mascara) return;
+  mascara = m;
+  for (const e of botoes) e.classList.toggle('on', (m >> Number(e.dataset.id)) & 1);
+  for (const d in bracos) bracos[d].classList.toggle('on', (m >> ID[d]) & 1);
+  if (ws && ws.readyState === 1 && jogador) ws.send('b:' + m);
+}
+for (const tipo of ['touchstart', 'touchmove', 'touchend', 'touchcancel'])
+  pad.addEventListener(tipo, ev => { ev.preventDefault(); atualizar(lerToques(ev.touches)); }, { passive: false });
+document.addEventListener('gesturestart', e => e.preventDefault());
+
+// Escolha do jogador
+const escolha = document.getElementById('escolha'), aviso = document.getElementById('aviso');
+function mostrarEscolha(texto) { aviso.textContent = texto || ''; escolha.style.display = 'flex'; pintarEscolha(); }
+function pintarEscolha() {
+  for (const b of escolha.querySelectorAll('button')) {
+    const j = Number(b.dataset.j), tomado = ocupados.includes(j) && j !== jogador;
+    b.disabled = tomado; b.querySelector('small').textContent = tomado ? 'ocupado' : 'livre';
+  }
+}
+for (const b of escolha.querySelectorAll('button'))
+  b.addEventListener('click', () => { const j = Number(b.dataset.j); if (ws && ws.readyState === 1) ws.send('p:' + j); jogador = j; });
+document.getElementById('trocar').addEventListener('click', () => mostrarEscolha());
+
+// Conexão com a TV box
+const quem = document.getElementById('quem'), estado = document.getElementById('estado');
+function conectar() {
+  ws = new WebSocket('ws://' + location.host + '/ws');
+  ws.onopen = () => { estado.textContent = '· conectado à TV box'; if (jogador) ws.send('p:' + jogador); else mostrarEscolha(); };
+  ws.onmessage = ev => {
+    const [tipo, valor] = [ev.data.slice(0, ev.data.indexOf(':')), ev.data.slice(ev.data.indexOf(':') + 1)];
+    if (tipo === 'ocupados') { ocupados = valor ? valor.split(',').map(Number) : []; pintarEscolha(); }
+    else if (tipo === 'ok') { jogador = Number(valor); localStorage.setItem('jogador', jogador); quem.textContent = 'Jogador ' + jogador; escolha.style.display = 'none'; }
+    else if (tipo === 'erro') { jogador = 0; quem.textContent = 'Controle Retro'; mostrarEscolha(valor); }
+  };
+  ws.onclose = () => { estado.textContent = '· sem conexão, tentando de novo…'; setTimeout(conectar, 2000); };
+}
+setInterval(() => { if (ws && ws.readyState === 1) ws.send('ping'); }, 10000);
+conectar();
+</script>
+</body>
+</html>

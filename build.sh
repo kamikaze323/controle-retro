@@ -16,12 +16,14 @@ SRC="$AQUI/src/com/controleretro/gamepad"
 
 compilar() {
   local alvo=$1 manifesto nome fontes
+  local extras=()
   if [ "$alvo" = celular ]; then
     manifesto="$AQUI/AndroidManifest.xml"; nome=ControleRetro
     fontes="MainActivity PadView"
   else
     manifesto="$AQUI/box/AndroidManifest.xml"; nome=ControleRetroBox
-    fontes="Visivel Esquecer MenuJogo TeclaMenu Retro"
+    fontes="Visivel Esquecer MenuJogo TeclaMenu Retro ServidorIphone Qr QrIphone"
+    extras=(-A "$AQUI/box/assets")
   fi
   local OUT="$AQUI/build/$alvo"
   rm -rf "$OUT"; mkdir -p "$OUT/classes" "$OUT/dex" "$OUT/gen"
@@ -30,7 +32,7 @@ compilar() {
   "$BT/aapt2.exe" compile --dir "$AQUI/res" -o "$OUT/res.zip"
   "$BT/aapt2.exe" link -I "$JAR" --manifest "$manifesto" \
     --min-sdk-version 28 --target-sdk-version 34 \
-    --java "$OUT/gen" -o "$OUT/base.apk" "$OUT/res.zip"
+    --java "$OUT/gen" "${extras[@]}" -o "$OUT/base.apk" "$OUT/res.zip"
 
   echo "== [$alvo] java"
   : > "$OUT/fontes.txt"
